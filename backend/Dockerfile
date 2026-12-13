@@ -1,24 +1,27 @@
-FROM python:3.12-slim
-
-# Create a non-root user
+# Image backend : base commune, cible "test" (pytest) et cible "runtime" (API, par défaut).
+FROM python:3.12-slim AS base
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1
 RUN useradd -m -u 1000 app
-WORKDIR /app
+WORKDIR /srv
+COPY requirements.txt /srv/requirements.txt
+RUN pip install -r /srv/requirements.txt
+# Le dossier backend est copié sous /srv/backend : les imports sont "backend.app..."
+COPY . /srv/backend
 
-# Install dependencies
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+# Cible de test : dépendances de développement, exécution de pytest
+FROM base AS test
+COPY requirements-dev.txt /srv/requirements-dev.txt
+RUN pip install -r /srv/requirements-dev.txt
+WORKDIR /srv/backend
+CMD ["pytest", "-m", "not integration"]
 
-# Copy application code
-COPY app ./app
-
-# Set environment variables
-ENV PYTHONUNBUFFERED=1 \
-    MAX_UPLOAD_MB=10 \
-    RPC_URL=http://127.0.0.1:8545
-
-# Healthcheck
-HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
-  CMD curl -f http://127.0.0.1:8000/health || exit 1
-
-# Run the server
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+# Cible d'exécution (dernière étape = image construite par défaut)
+FROM base AS runtime
+USER app
+EXPOSE 8000
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+  CMD python -c "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3).status == 200 else 1)"
+WORKDIR /srv
+CMD ["uvicorn", "backend.app.main:app", "--host", "0.0.0.0", "--port", "8000"]
