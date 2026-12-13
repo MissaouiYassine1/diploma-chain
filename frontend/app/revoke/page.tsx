@@ -1,93 +1,78 @@
 "use client";
 
 import { useState } from "react";
+import Notice from "@/components/Notice";
+import { buttonClass, cardClass, inputClass, labelClass, panelClass } from "@/components/ui";
+import { errorMessage } from "@/lib/api";
 import { connectWallet, revokeDiploma } from "@/lib/contract";
 
 export default function RevokePage() {
   const [diplomaId, setDiplomaId] = useState("");
-  const [connecting, setConnecting] = useState(false);
   const [transactionHash, setTransactionHash] = useState<string | null>(null);
   const [walletAddress, setWalletAddress] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  const handleRevoke = async () => {
-    if (!diplomaId.trim() || !window.ethereum) {
-      alert("Veuillez entrer un identifiant et connecter MetaMask.");
-      return;
-    }
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!diplomaId.trim()) return;
 
-    setConnecting(true);
+    setBusy(true);
+    setError(null);
+    setTransactionHash(null);
     try {
       const signer = await connectWallet();
-      if (!signer) {
-        alert("Connexion MetaMask annulée.");
-        setConnecting(false);
-        return;
-      }
-      const address = await signer.getAddress();
-      setWalletAddress(address);
+      if (!signer) throw new Error("MetaMask est introuvable ou la connexion a été refusée.");
+      setWalletAddress(await signer.getAddress());
 
-      const txHash = await revokeDiploma(diplomaId.trim());
-      setTransactionHash(txHash);
-
-      alert(`Diplôme révoqué !\nTransaction: ${txHash}`);
-    } catch (error: any) {
-      console.error(error);
-      alert(`Erreur : ${error.message}`);
+      setTransactionHash(await revokeDiploma(diplomaId.trim()));
+    } catch (err) {
+      setError(errorMessage(err));
     } finally {
-      setConnecting(false);
+      setBusy(false);
     }
   };
 
   return (
-    <div className="min-h-screen bg-background font-sans max-w-2xl mx-auto p-6 sm:p-8">
-      <div className="bg-card border rounded-2xl shadow-lg p-8 sm:p-10 max-w-2xl w-full">
-        <h1 className="text-2xl font-bold text-primary mb-6 tracking-tight">
-          Révoquer un diplôme
-        </h1>
+    <main className={cardClass}>
+      <div className={panelClass}>
+        <h1 className="mb-6 text-2xl font-bold tracking-tight">Révoquer un diplôme</h1>
 
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (diplomaId.trim() && window.ethereum) {
-              handleRevoke();
-            }
-          }}
-        >
-
-          <div className="space-y-4">
-            <div>
-              <label className="block text-sm font-medium text-muted-foreground mb-2">
-                Identifiant du diplôme
-              </label>
-              <input
-                value={diplomaId}
-                onChange={(e) => setDiplomaId(e.target.value)}
-                required
-                className="w-full rounded border bg-input p-3 text-sm text-foreground transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent"
-                aria-label="Identifiant du diplôme"
-              />
-            </div>
-
-            <div>
-              <p className="text-xs text-muted-foreground">
-                Seule l'émission du diplôme par le compte original peut le révoquer.
-              </p>
-            </div>
-
-            <button
-              type="submit"
-              disabled={connecting || !diplomaId.trim()}
-              className=`w-full rounded bg-primary py-3 text-white font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed`
-            >
-              {connecting
-                ? "En cours..."
-                : walletAddress
-                ? `Révoquer (${walletAddress.slice(-4)}...)`
-                : "Connecter MetaMask et révoquer"}
-            </button>
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div>
+            <label htmlFor="diploma-id" className={labelClass}>
+              Identifiant du diplôme
+            </label>
+            <input
+              id="diploma-id"
+              value={diplomaId}
+              onChange={(e) => setDiplomaId(e.target.value)}
+              placeholder="ex : DIP-2026-0001"
+              required
+              className={inputClass}
+            />
           </div>
+
+          <p className="text-xs text-gray-500">
+            Seul le compte qui a émis le diplôme peut le révoquer. La révocation est définitive.
+          </p>
+
+          {error && <Notice kind="error">{error}</Notice>}
+          {transactionHash && (
+            <Notice kind="success">
+              Diplôme révoqué. Transaction : <span className="break-all font-mono text-xs">{transactionHash}</span>
+            </Notice>
+          )}
+
+          <button type="submit" disabled={busy || !diplomaId.trim()} className={buttonClass}>
+            {busy
+              ? "En cours…"
+              : walletAddress
+                ? `Révoquer (compte …${walletAddress.slice(-4)})`
+                : "Connecter MetaMask et révoquer"}
+          </button>
         </form>
       </div>
-    </div>
+    </main>
   );
 }
