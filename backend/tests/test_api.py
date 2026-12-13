@@ -5,7 +5,7 @@ from fastapi.testclient import TestClient
 
 from backend.app.chain import DiplomaRecord
 from backend.app.main import app, get_chain_reader
-from tests.fakes import FakeChainReader
+from backend.tests.fakes import FakeChainReader
 
 PDF = b"%PDF-1.4\n% contenu de test\n%%EOF"
 PDF_HASH = hashlib.sha256(PDF).hexdigest()
