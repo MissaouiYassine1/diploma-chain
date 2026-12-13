@@ -1,0 +1,60 @@
+version: "3.8"
+
+services:
+  chain:
+    image: hardhatdev/hardhat:latest
+    container_name: hardhat-chain
+    ports:
+      - "8545:8545"
+    environment:
+      - HARDHAT_NETWORK=31337
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8545"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    volumes:
+      - ./contracts:/contracts
+    command: ["npm", "run", "node"]
+
+  deploy:
+    image: node:20-alpine
+    container_name: deployer
+    working_dir: /app
+    volumes:
+      - ./contracts:/app
+    command: >
+      bash -c "cd contracts && npm install && npx hardhat run scripts/deploy.js --network localhost"
+
+  backend:
+    build: ./backend
+    container_name: backend
+    depends_on:
+      - deploy
+      - chain
+    ports:
+      - "8000:8000"
+    environment:
+      - RPC_URL=http://127.0.0.1:8545
+      - CONTRACT_ADDRESS=${CONTRACT_ADDRESS}
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://127.0.0.1:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  frontend:
+    build: ./frontend
+    container_name: frontend
+    depends_on:
+      - backend
+    ports:
+      - "3000:3000"
+    environment:
+      - NEXT_PUBLIC_API_URL=http://backend:8000
+      - NEXT_PUBLIC_CONTRACT_ADDRESS=${CONTRACT_ADDRESS}
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://localhost:3000/"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
