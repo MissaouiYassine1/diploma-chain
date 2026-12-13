@@ -1,72 +1,44 @@
-/**
- * @title DiplomaRegistry
- * @notice Minimal diploma registry on Ethereum Sepolia.
- * @dev Stores SHA-256 hashes of diplomas issued by authorized universities.
- * Only the university account (with UNIVERSITY_ROLE) can issue diplomas.
- * The issuer can revoke a diploma. Public read-only view functions are available.
- */
+// SPDX-License-Identifier: MIT
 pragma solidity ^0.8.24;
 
-contract DiplomaRegistry {
-    /**
-     * @notice Error raised when the diploma ID is empty.
-     */
+import {AccessControl} from "@openzeppelin/contracts/access/AccessControl.sol";
+
+/**
+ * @title DiplomaRegistry
+ * @notice Registre minimal d'empreintes SHA-256 de diplômes, sur Ethereum Sepolia.
+ * @dev Seule l'empreinte est stockée, jamais le PDF ni de donnée personnelle.
+ *      - Émettre : réservé aux comptes ayant UNIVERSITY_ROLE.
+ *      - Révoquer : réservé à l'université qui a émis le diplôme.
+ *      - Lire : public.
+ */
+contract DiplomaRegistry is AccessControl {
+    /// @notice Rôle des comptes universitaires autorisés à émettre des diplômes.
+    bytes32 public constant UNIVERSITY_ROLE = keccak256("UNIVERSITY_ROLE");
+
+    /// @notice L'identifiant du diplôme est vide.
     error EmptyDiplomaId();
-
-    /**
-     * @notice Error raised when the document hash is empty.
-     */
+    /// @notice L'empreinte fournie est nulle.
     error EmptyHash();
-
-    /**
-     * @notice Error raised when trying to issue a diploma that already exists.
-     */
+    /// @notice Un diplôme avec cet identifiant existe déjà.
     error DiplomaAlreadyExists();
-
-    /**
-     * @notice Error raised when trying to get a diploma that does not exist.
-     */
+    /// @notice Aucun diplôme ne correspond à cet identifiant.
     error DiplomaNotFound();
-
-    /**
-     * @notice Error raised when the caller is not the issuer of the diploma.
-     */
+    /// @notice L'appelant n'est pas l'université qui a émis le diplôme.
     error NotIssuer();
 
-    /**
-     * @notice Role for university accounts that can issue diplomas.
-     */
-    enum UniversityRole { UNIVERSITY }
-
-    /**
-     * @notice Structure representing a stored diploma.
-     */
+    /// @notice Données stockées pour un diplôme.
     struct Diploma {
-        bytes32 documentHash;  // SHA-256 du PDF, sur 32 octets
-        address issuer;        // compte de l'université émettrice
-        uint64 issuedAt;       // date d'émission (timestamp Unix)
-        bool revoked;          // statut de révocation
-        bool exists;           // distingue un diplôme absent d'un diplôme enregistré
+        bytes32 documentHash; // SHA-256 du PDF, sur 32 octets
+        address issuer;       // compte de l'université émettrice
+        uint64 issuedAt;      // date d'émission (timestamp Unix)
+        bool revoked;         // statut de révocation
+        bool exists;          // distingue un diplôme absent d'un diplôme enregistré
     }
 
-    /**
-     * @notice Map from pseudonymized diploma key to Diploma struct.
-     * @dev The key is keccak256(bytes(diplomaId)) to obscure the diploma ID while
-     *     allowing lookup by ID.
-     */
-    mapping(bytes32 => Diploma) diplomas;
+    /// @dev Clé = keccak256(bytes(diplomaId)).
+    mapping(bytes32 => Diploma) private diplomas;
 
-    /**
-     * @notice Keccak256 hash of "UNIVERSITY_ROLE" for role-based access control.
-     */
-    bytes32 constant UNIVERSITY_ROLE = keccak256("UNIVERSITY_ROLE");
-
-    /**
-     * @notice Emitted when a diploma is issued on-chain.
-     * @dev The `key` is `keccak256(bytes(diplomaId))`. The `diplomaId` is the
-     *     pseudonymized identifier. The `documentHash` is the SHA-256 of the PDF.
-     *     The `issuer` is the address of the university that issued the diploma.
-     */
+    /// @notice Émis lors de l'émission d'un diplôme.
     event DiplomaIssued(
         bytes32 indexed key,
         string diplomaId,
@@ -74,57 +46,38 @@ contract DiplomaRegistry {
         address indexed issuer
     );
 
-    /**
-     * @notice Emitted when a diploma is revoked on-chain.
-     * @dev The `key` is `keccak256(bytes(diplomaId))`. The `diplomaId` is the
-     *     pseudonymized identifier. The `issuer` is the address of the university
-     *     that issued the original diploma.
-     */
+    /// @notice Émis lors de la révocation d'un diplôme.
     event DiplomaRevoked(
         bytes32 indexed key,
         string diplomaId,
         address indexed issuer
     );
 
-    /**
-     * @notice Initialize the contract, granting roles to the deployer.
-     * @dev Called automatically by Hardhat during deployment.
-     * @dev The deployer has implicit permission to issue diplomas.
-     */
-    constructor() {}
-
-    /**
-     * @notice Modifier: only an account with UNIVERSITY_ROLE.
-     * @dev In a full implementation, this would use OpenZeppelin's AccessControl.
-     *       For now, it checks the UNIVERSITY_ROLE manually.
-     */
-    modifier onlyRoleUniversity() {
-        // Custom role check - in production, use AccessControl from OpenZeppelin
-        _;
+    /// @notice Le déployeur devient administrateur (il peut accorder UNIVERSITY_ROLE).
+    constructor() {
+        _grantRole(DEFAULT_ADMIN_ROLE, msg.sender);
     }
 
     /**
-     * @notice Issue a new diploma on-chain.
-     * @dev Emits `DiplomaIssued`. Only callable by an account with UNIVERSITY_ROLE.
-     * @param diplomaId Pseudonymized identifier for the diploma (e.g. "DIP-2026-0001").
-     *                  Must not be empty.
-     * @param documentHash SHA-256 hash of the PDF file (64 hex characters).
-     * @dev Reverts with EmptyDiplomaId if diplomaId is empty.
-     * @dev Reverts with EmptyHash if documentHash is empty.
-     * @dev Reverts with DiplomaAlreadyExists if a diploma with this ID already exists.
+     * @notice Enregistre un diplôme.
+     * @param diplomaId Identifiant pseudonymisé, par exemple "DIP-2026-0001".
+     * @param documentHash SHA-256 du fichier PDF.
+     * @dev Revert : EmptyDiplomaId, EmptyHash, DiplomaAlreadyExists, ou AccessControl si le rôle manque.
      */
-    function issueDiploma(string memory diplomaId, bytes32 documentHash) external onlyRoleUniversity {
-        require(bytes(diplomaId).length > 0, "EmptyDiplomaId");
-        require(documentHash != bytes32(0), "EmptyHash");
+    function issueDiploma(string calldata diplomaId, bytes32 documentHash)
+        external
+        onlyRole(UNIVERSITY_ROLE)
+    {
+        if (bytes(diplomaId).length == 0) revert EmptyDiplomaId();
+        if (documentHash == bytes32(0)) revert EmptyHash();
 
-        bytes32 key = keccak256(abi.encodePacked(diplomaId));
-        require(!diplomas[key].exists, "DiplomaAlreadyExists");
+        bytes32 key = keccak256(bytes(diplomaId));
+        if (diplomas[key].exists) revert DiplomaAlreadyExists();
 
-        uint64 issuedAt = uint64(block.timestamp);
         diplomas[key] = Diploma({
             documentHash: documentHash,
             issuer: msg.sender,
-            issuedAt: issuedAt,
+            issuedAt: uint64(block.timestamp),
             revoked: false,
             exists: true
         });
@@ -133,40 +86,35 @@ contract DiplomaRegistry {
     }
 
     /**
-     * @notice Revoke a diploma on-chain.
-     * @dev Emits `DiplomaRevoked`. Only the original issuer can revoke.
-     * @param diplomaId Pseudonymized identifier of the diploma to revoke.
-     * @dev Reverts with DiplomaNotFound if the diploma does not exist.
-     * @dev Reverts with NotIssuer if the caller is not the original issuer.
+     * @notice Révoque un diplôme. Seul l'émetteur d'origine peut le faire.
+     * @param diplomaId Identifiant du diplôme à révoquer.
+     * @dev Revert : DiplomaNotFound ou NotIssuer.
      */
-    function revokeDiploma(string memory diplomaId) external {
-        bytes32 key = keccak256(abi.encodePacked(diplomaId));
-        require(diplomas[key].exists, "DiplomaNotFound");
-        require(diplomas[key].issuer == msg.sender, "NotIssuer");
+    function revokeDiploma(string calldata diplomaId) external {
+        bytes32 key = keccak256(bytes(diplomaId));
+        Diploma storage d = diplomas[key];
+        if (!d.exists) revert DiplomaNotFound();
+        if (d.issuer != msg.sender) revert NotIssuer();
 
-        diplomas[key].revoked = true;
+        d.revoked = true;
         emit DiplomaRevoked(key, diplomaId, msg.sender);
     }
 
     /**
-     * @notice Retrieve diploma information from on-chain storage.
-     * @param diplomaId Pseudonymized identifier of the diploma.
-     * @return documentHash SHA-256 hash of the PDF.
-     * @return issuer Address of the university that issued the diploma.
-     * @return issuedAt Timestamp of issuance (Unix).
-     * @return revoked True if the diploma has been revoked.
-     * @return exists True if the diploma has been issued (never false from this function).
-     * @dev Reverts with DiplomaNotFound if the diploma does not exist.
+     * @notice Lit les informations d'un diplôme. Ne revert pas si le diplôme est inconnu.
+     * @param diplomaId Identifiant du diplôme.
+     * @return documentHash Empreinte SHA-256 (zéro si inconnu).
+     * @return issuer Émetteur (adresse zéro si inconnu).
+     * @return issuedAt Date d'émission (0 si inconnu).
+     * @return revoked Vrai si le diplôme est révoqué.
+     * @return exists Vrai si le diplôme a été émis.
      */
-    function getDiploma(string memory diplomaId)
+    function getDiploma(string calldata diplomaId)
         external
         view
-        returns (bytes32, address, uint64, bool, bool)
+        returns (bytes32 documentHash, address issuer, uint64 issuedAt, bool revoked, bool exists)
     {
-        bytes32 key = keccak256(abi.encodePacked(diplomaId));
-        require(diplomas[key].exists, "DiplomaNotFound");
-
-        Diploma memory d = diplomas[key];
+        Diploma storage d = diplomas[keccak256(bytes(diplomaId))];
         return (d.documentHash, d.issuer, d.issuedAt, d.revoked, d.exists);
     }
 }
