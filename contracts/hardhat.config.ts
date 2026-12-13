@@ -1,21 +1,29 @@
 import { defineConfig } from "hardhat/config";
+import hardhatEthers from "@nomicfoundation/hardhat-ethers";
 
 export default defineConfig({
-  solidity: "0.8.39",
-  defaultNetwork: "hardhat",
+  plugins: [hardhatEthers],
+  solidity: {
+    version: "0.8.28",
+  },
   networks: {
+    // Réseau éphémère intégré à Hardhat, utilisé par `npx hardhat test`
     hardhat: {
-      chainId: 31337,
       type: "edr-simulated",
+      chainType: "l1",
     },
-    sepolia: {
-      url: process.env.SEPOLIA_RPC_URL || "https://rpc.sepolia.dev",
-      chainId: 11155111,
-      accounts: process.env.DEPLOYER_PRIVATE_KEY ? [process.env.DEPLOYER_PRIVATE_KEY] : [],
-      type: "http",
-    },
+    // Nœud Hardhat lancé séparément (`npx hardhat node`), ou service "chain" de Docker
     localhost: {
-      url: "http://127.0.0.1:8545",
+      type: "http",
+      chainType: "l1",
+      url: process.env.LOCAL_RPC_URL || "http://127.0.0.1:8545",
+    },
+    // Réseau de test public. La clé ne doit jamais être écrite dans ce fichier.
+    sepolia: {
+      type: "http",
+      chainType: "l1",
+      url: process.env.SEPOLIA_RPC_URL || "https://ethereum-sepolia-rpc.publicnode.com",
+      accounts: process.env.DEPLOYER_PRIVATE_KEY ? [process.env.DEPLOYER_PRIVATE_KEY] : [],
     },
   },
 });
