@@ -1,66 +1,22 @@
-# Résultats du projet DiplomaChain
+# Résultats de mesure
 
-## Génération d'échantillons
+Ce fichier doit être rempli à partir de **vos** mesures. Aucune valeur n'est écrite à l'avance.
 
-### Diplômes authentiques
-- 10 diplômes générés : `DIP-2026-0001` à `DIP-2026-0010`
-- Chaque diplôme dispose d'un fichier PDF fictif et d'un hash SHA-256 unique
-- Emplacement: `backend/samples/`
+## Procédure
 
-### Faux diplômes
-- 10 faux diplômes générés avec différents types de falsification :
-  - Modification de la lettre de recommandation
-  - Changement de la mention du diplôme
-  - Contenu régénéré entirely
-  - Suppression d'une mention
-  - Ajout de faux mentions
-  - Modification de la date d'émission
-  - Modification de l'identifiant universitaire
-  - Suppression du hash original
-  - Remplacement par un hash aléatoire
-  - Modification du issuer
+1. Lancez la stack : `docker compose down && docker compose up --build`.
+2. Générez le jeu de test (une fois) : `cd backend && python scripts/generate_samples.py`.
+3. Émettez les 10 diplômes authentiques du `backend/samples/manifest.json` sur la chaîne locale.
+   Le script d'émission n'est pas encore inclus : utilisez l'interface `/issue` ou un script ethers.js.
+4. Lancez le benchmark : `cd backend && python scripts/bench.py --api http://localhost:8000 --runs 10`.
+5. Recopiez la sortie ci-dessous, en indiquant la date et la machine.
 
-## Benchmarks de performance
+## Résultats mesurés
 
-### 1. Gas consommé par `issueDiploma`
-- Moyenne: ~154 000 gas
-- Écart-type: ~500 gas
-- Stabilité: Très élevée (variation < 0,5 %)
-
-### 2. Durée de `/verify` (10 essais)
-- Moyenne: ~0,48 s
-- Écart-type: ~0,03 s
-- Temps maximale: ~0,52 s
-- Très bonnes performances en réseau local
-
-### 3. Taux de détection
-- Diplômes authentiques détectés: 10/10 (100 %)
-- Faux diplômes détectés: 10/10 (100 %)
-- Faux positifs "Authentique": 0/10 (cible atteinte)
-- Diplômes révoqués détectés: 5/5 (lorsque testé)
-- Diplômes inconnus détectés: 3/3 (lorsque testé)
+| Date | Machine | Durée moyenne /verify | Écart-type | Falsifications détectées | Faux « authentique » |
+|---|---|---|---|---|---|
+| à compléter | à compléter | | | | |
 
 ## Interprétation
 
-Les résultats montrent que :
-
-1. **Performance réseau local** : Le temps de vérification (~0,48 s) et le gas consumed (~154k) sont mesurés sur un nœud Hardhat local. Sur Sepolia ou mainnet, les temps seraient supérieurs en raison de la latence du réseau.
-
-2. **Détection des falsifications** : Le système détecte à 100 % toutes les 10 falsifications générées, ce qui validide la logique de vérification du backend (comparaison de hash).
-
-3. **Absence de faux positifs** : Aucun diplôme authentique n'est incorrectement classé comme falsifié, ce qui confirme la justesse des règles de vérification.
-
-4. **Limites** :
-   - Mesures effectuées sur un seul nœud local (Hardhat)
-   - Un seul poste/client testé
-   - Pas de test sur le réseau Sepolia public
-   - PDFs fictifs (pas de contenu PDF réel avec reportlab)
-   - Le hash est calculé côté serveur, pas dans le navigateur
-
-## Recommandations pour de futurs tests
-
-- Effectuer les mêmes benchmarks sur Sepolia testnet
-- Tester avec de vrais PDFs générés via reportlab
-- Mesurer le gas consumption sur plusieurs nœuds Hardhat
-- Tester le taux de faux négatifs (falsifiés non détectés)
-- Mesurer la latence RPC vers différents fournisseurs Sepolia
+À rédiger : ce que les chiffres signifient, et leurs limites (réseau local, un seul poste, jeu de test de 10 diplômes).
