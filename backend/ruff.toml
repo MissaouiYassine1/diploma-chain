@@ -1,0 +1,5 @@
+line-length = 140
+# Règles de base (erreurs Python et pyflakes). Le style FastAPI (Depends/File en valeur par défaut)
+# est volontairement accepté.
+[lint]
+select = ["E", "F", "W", "I"]
