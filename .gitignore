@@ -13,3 +13,8 @@ contracts/artifacts/
 frontend/.next/
 frontend/out/
 .DS_Store
+# Jeu de test généré (scripts/generate_samples.py)
+backend/samples/
+backend/.ruff_cache/
+frontend/next-env.d.ts
+*.log
