@@ -1,0 +1,40 @@
+{
+  "namespace": "diploma-chain",
+  "majorVersion": 23,
+  "minorVersion": 4,
+  "platform": "besu",
+  "genesisTime": "2024-01-01T00:00:00Z",
+  "chainId": 1337,
+  "consensus": {
+    "name": "IBFT2",
+    "ibft2": {
+      "blockContactInfoEnabled": true,
+      "blockContactInfoHashOnion": false,
+      "blockContactInfoExtranonce": false,
+      "blockContactInfoExtranonceLength": 0,
+      "voters": [
+        {
+          "publicKey": "0x01bc222222222222222222222222222222222222222222222222222222222222",
+          "voteWeight": "0x00",
+          "name": "quorum-node-0"
+        },
+        {
+          "publicKey": "0x02bc2222222222222222222222222222222222222222222222222222222222222",
+          "voteWeight": "0x00",
+          "name": "quorum-node-1"
+        },
+        {
+          "publicKey": "0x03bc2222222222222222222222222222222222222222222222222222222222222",
+          "voteWeight": "0x00",
+          "name": "quorum-node-2"
+        },
+        {
+          "publicKey": "0x04bc2222222222222222222222222222222222222222222222222222222222222",
+          "voteWeight": "0x00",
+          "name": "quorum-node-3"
+        }
+      ]
+    }
+  },
+  "alloc": {}
+}

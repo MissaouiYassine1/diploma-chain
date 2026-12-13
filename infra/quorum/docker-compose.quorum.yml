@@ -1,0 +1,68 @@
+version: "3.8"
+
+services:
+  quorum-node-0:
+    image: hyperledger/besu:23.4.0
+    container_name: quorum-node-0
+    restart: unless-stopped
+    volumes:
+      - node-0-data:/root/.besu/data
+    ports:
+      - "20000:21000"
+    environment:
+      - BESU_NETWORK_NAME=diploma-chain-ibft
+      - BESU_NODE_NAME=quorum-node-0
+    command: >
+      --config-file=/root/besu/genesis.json
+      --X-violation-reporting-enabled=false
+
+  quorum-node-1:
+    image: hyperledger/besu:23.4.0
+    container_name: quorum-node-1
+    restart: unless-stopped
+    volumes:
+      - node-1-data:/root/.besu/data
+    ports:
+      - "20002:21000"
+    environment:
+      - BESU_NETWORK_NAME=diploma-chain-ibft
+      - BESU_NODE_NAME=quorum-node-1
+    command: >
+      --config-file=/root/besu/genesis.json
+      --X-violation-reporting-enabled=false
+
+  quorum-node-2:
+    image: hyperledger/besu:23.4.0
+    container_name: quorum-node-2
+    restart: unless-stopped
+    volumes:
+      - node-2-data:/root/.besu/data
+    ports:
+      - "20004:21000"
+    environment:
+      - BESU_NETWORK_NAME=diploma-chain-ibft
+      - BESU_NODE_NAME=quorum-node-2
+    command: >
+      --config-file=/root/besu/genesis.json
+      --X-violation-reporting-enabled=false
+
+  quorum-node-3:
+    image: hyperledger/besu:23.4.0
+    container_name: quorum-node-3
+    restart: unless-stopped
+    volumes:
+      - node-3-data:/root/.besu/data
+    ports:
+      - "20006:21000"
+    environment:
+      - BESU_NETWORK_NAME=diploma-chain-ibft
+      - BESU_NODE_NAME=quorum-node-3
+    command: >
+      --config-file=/root/besu/genesis.json
+      --X-violation-reporting-enabled=false
+
+volumes:
+  node-0-data:
+  node-1-data:
+  node-2-data:
+  node-3-data:
