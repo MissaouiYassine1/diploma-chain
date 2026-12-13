@@ -1,24 +1,22 @@
 from __future__ import annotations
 
-from fastapi import FastAPI, UploadFile, File, HTTPException, Depends, Path
+from enum import Enum
+from fastapi import FastAPI, UploadFile, File, HTTPException, Depends, Path, Form
 from fastapi.responses import JSONResponse
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from starlette import status
 
-from .schemas import (
+from backend.app.schemas import (
     HashRequest,
-    VerifyRequest,
-    DiplomaIdRequest,
-    HealthCheck,
     HashResponse,
     VerifyResponse,
     ErrorResponse,
-    APIVerificationStatus,
+    HealthCheck,
 )
-from .hashing import sha256_bytes
-from .chain import Web3ChainReader
-from .verification import verify, VerificationStatus
-from ..core.config import settings
+from backend.app.hashing import sha256_bytes
+from backend.app.chain import get_chain_reader, ChainReader
+from backend.core.config import settings
+
 
 # Création de l'application FastAPI
 app = FastAPI(
@@ -29,25 +27,17 @@ app = FastAPI(
     openapi_url="/openapi.json",
 )
 
-# Configuration
-bearer_scheme = HTTPBearer(auto_error=False)
 
-# Lecture seule du lecteur blockchain
-# Le lecteur sera injecté dépendance ci-dessous
+class VerificationStatus(str, Enum):
+    """Statut de vérification d'un diplôme."""
+    AUTHENTIQUE = "authentique"
+    FALSIFIE = "falsifié"
+    REVOQUE = "révoqué"
+    INCONNU = "inconnu"
 
 
-def get_chain_reader() -> Web3ChainReader:
-    """Dépendance pour obtenir le lecteur blockchain."""
-    # En production, ces valeurs viennent des variables d'environnement
-    from . import chain
-    reader = chain.Web3ChainReader(
-        rpc_url=settings.rpc_url,
-        contract_address=settings.contract_address,
-        abi_path="backend/app/abi/DiplomaRegistry.json",
-        timeout=10,
-        retries=2,
-    )
-    return reader
+# Reconstruction du modèle VerifyResponse après définition de VerificationStatus
+VerifyResponse.model_rebuild()
 
 
 @app.get("/health", response_model=HealthCheck, summary="Vérifier l'état du service")
@@ -68,7 +58,6 @@ async def health_check() -> HealthCheck:
 )
 async def compute_hash(
     file: UploadFile = File(..., description="Fichier PDF à hacher"),
-    chain_reader: Web3ChainReader = Depends(get_chain_reader),
 ) -> HashResponse:
     """Calculer le hash SHA-256 d'un fichier PDF téléchargé.
     
@@ -95,6 +84,13 @@ async def compute_hash(
             detail=f"Fichier trop volumineux : {len(content)} octets (maximum 10 Mo)",
         )
     
+    # Vérifier les octets magiques %PDF-
+    if not content.startswith(b"%PDF-"):
+        raise HTTPException(
+            status_code=400,
+            detail="Fichier non valide : les octets magiques %PDF- sont introuvables",
+        )
+    
     # Calculer le hash SHA-256
     sha256_hash = sha256_bytes(content)
     size = len(content)
@@ -112,8 +108,9 @@ async def compute_hash(
     summary="Vérifier l'authenticité d'un diplôme",
 )
 async def verify_diploma(
-    request: VerifyRequest,
-    chain_reader: Web3ChainReader = Depends(get_chain_reader),
+    diploma_id: str = Form(..., description="Identifiant pseudonymisé du diplôme"),
+    file: UploadFile = File(..., description="Fichier PDF à vérifier"),
+    chain_reader_chain: ChainReader = Depends(get_chain_reader),
 ) -> VerifyResponse:
     """Vérifier l'authenticité d'un diplôme.
     
@@ -121,7 +118,9 @@ async def verify_diploma(
     sur la blockchain, et détermine le statut du diplôme.
     
     Args:
-        request: Requête contenant l'identifiant du diplôme et le fichier PDF.
+        diploma_id: Identifiant pseudonymisé du diplôme.
+        file: Fichier PDF à vérifier.
+        chain_reader_chain: Lecteur blockchain (injecté dépendance).
         
     Returns:
         Le statut de vérification et les détails du diplôme.
@@ -131,7 +130,7 @@ async def verify_diploma(
         HTTP 503: Si la blockchain est inaccessible.
     """
     # Lire le contenu du fichier
-    content = request.file
+    content = await file.read()
     
     # Vérifier la taille
     max_size = 10 * 1024 * 1024  # 10 Mo
@@ -146,7 +145,7 @@ async def verify_diploma(
     
     # Récupérer le diplôme depuis la blockchain
     try:
-        record = chain_reader.get_diploma(request.diploma_id)
+        record = chain_reader_chain.get_diploma(diploma_id)
     except Exception as e:
         raise HTTPException(
             status_code=503,
@@ -157,7 +156,7 @@ async def verify_diploma(
         # Diplôme inconnu sur la blockchain
         return VerifyResponse(
             status=VerificationStatus.INCONNU,
-            diploma_id=request.diploma_id,
+            diploma_id=diploma_id,
             computed_hash=computed_hash,
             onchain_hash="",
             issuer="",
@@ -170,7 +169,7 @@ async def verify_diploma(
     
     return VerifyResponse(
         status=status,
-        diploma_id=request.diploma_id,
+        diploma_id=diploma_id,
         computed_hash=computed_hash,
         onchain_hash=record.document_hash,
         issuer=record.issuer,
@@ -186,12 +185,13 @@ async def verify_diploma(
 )
 async def get_diploma(
     diploma_id: str = Path(..., description="Identifiant pseudonymisé du diplôme"),
-    chain_reader: Web3ChainReader = Depends(get_chain_reader),
+    chain_reader_chain: ChainReader = Depends(get_chain_reader),
 ) -> VerifyResponse:
     """Récupérer les informations d'un diplôme depuis la blockchain.
     
     Args:
         diploma_id: Identifiant pseudonymisé du diplôme.
+        chain_reader_chain: Lecteur blockchain (injecté dépendance).
         
     Returns:
         Les informations du diplôme ou une erreur 404 si inconnu.
@@ -201,7 +201,7 @@ async def get_diploma(
         HTTP 503: Si la blockchain est inaccessible.
     """
     try:
-        record = chain_reader.get_diploma(diploma_id)
+        record = chain_reader_chain.get_diploma(diploma_id)
     except Exception as e:
         raise HTTPException(
             status_code=503,
@@ -225,3 +225,36 @@ async def get_diploma(
         issued_at=record.issued_at,
         revoked=record.revoked,
     )
+
+
+def verify(record: object, computed_hash: str) -> VerificationStatus:
+    """Déterminer le statut de vérification d'un diplôme.
+    
+    Applique les règles de statut suivantes (ordre de priorité) :
+    
+    1. Si `record.exists == False` → **INCONNU** (diplôme jamais enregistré)
+    2. Si `record.revoked == True` → **REVOQUÉ** (prioritaire sur le reste)
+    3. Si le hash calculé ≠ hash stocké sur chaîne → **FALSIFIÉ**
+    4. Sinon → **AUTHENTIQUE**
+    
+    Args:
+        record: Objet DiplomaRecord contenant les informations de la blockchain.
+        computed_hash: SHA-256 du PDF calculé par le backend.
+    
+    Returns:
+        Statut de vérification enuméré.
+    """
+    # Règle 1 : diplôme inconnu
+    if not record.exists:
+        return VerificationStatus.INCONNU
+    
+    # Règle 2 : diplôme révoqué (prioritaire)
+    if record.revoked:
+        return VerificationStatus.REVOQUE
+    
+    # Règle 3 : hash différent = falsifié
+    if record.document_hash != computed_hash:
+        return VerificationStatus.FALSIFIE
+    
+    # Règle 4 : correspondance = authentique
+    return VerificationStatus.AUTHENTIQUE

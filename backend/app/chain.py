@@ -5,11 +5,6 @@ import time
 from typing import Optional, Dict, Any
 
 from web3 import Web3
-from web3.exceptions import (  # type: ignore[attr-defined]
-    TimeoutRequest,
-    ConnectionError as Web3ConnectionError,
-    BlockNumberTooHigh,
-)
 
 
 class DiplomaRecord:
@@ -42,7 +37,7 @@ class ChainReader:
 
 
 class Web3ChainReader(ChainReader):
-    """Implémentation de ChainReader utilisant web3.py."""
+    """Implémentation de ChainReader utilisant web3.py (nécessite un nœud RPC)."""
     
     def __init__(
         self,
@@ -71,24 +66,20 @@ class Web3ChainReader(ChainReader):
             abi = json.load(f)["abi"]
         
         # Initialiser web3
-        self.w3 = Web3(Web3.HTTPProvider(rpc_url, request_kwargs={"timeout": timeout}))
+        self.w3 = Web3(Web3.HTTPProvider(rpc_url, timeout_timeout=timeout))
         
-        # Vérifier la connexion
-        if not self.w3.isConnected():
-            raise ConnectionError(f"Impossible de se connecter au RPC: {rpc_url}")
-        
-        # Charger le contrat
-        self.contract = self.w3.eth.contract(address=contract_address, abi=abi)
-        
-        # Calculer la clé de hachage pour le mapping du contrat
-        self.diploma_key = Web3.keccak(text="DIP-2026-0001")
+        # Vérifier la connexion (ne pas lever d'erreur si pas de nœud)
+        self._connected = self.w3.is_connected() if hasattr(self.w3, 'is_connected') else False
     
-    def _call_with_retries(self, call_func, error_messages: list[str] = None) -> Any:
+    def is_connected(self) -> bool:
+        """Vérifie si le lecteur est connecté au nœud RPC."""
+        return self._connected
+    
+    def _call_with_retries(self, call_func) -> Any:
         """Effectue un appel de contrat avec nouvelles tentatives.
         
         Args:
             call_func: Fonction d'appel web3 à exécuter.
-            error_messages: Liste de messages d'erreur à vérifier.
             
         Returns:
             Résultat de l'appel.
@@ -101,11 +92,6 @@ class Web3ChainReader(ChainReader):
             try:
                 result = call_func.call()
                 return result
-            except (TimeoutRequest, Web3ConnectionError) as e:
-                last_error = e
-                if attempt < self.retries:
-                    time.sleep(1 * (attempt + 1))  # Délai exponentiel court
-                continue
             except Exception as e:
                 last_error = e
                 if attempt < self.retries:
@@ -134,6 +120,10 @@ class Web3ChainReader(ChainReader):
         Returns:
             DiplomaRecord si trouvé, None si inconnu ou en cas d'erreur.
         """
+        # Si pas connecté, retourner None
+        if not self.is_connected():
+            return None
+        
         try:
             key = self._get_diploma_key(diploma_id)
             
@@ -154,7 +144,7 @@ class Web3ChainReader(ChainReader):
                         exists=bool(exists),
                     )
             except Exception:
-                # Le diplôme n'existe pas ou erreur blockchain - retourner None
+                # Le diplôme n'existe pas ou erreur blockchain - continuer
                 pass
             
             # Vérifier si le diplôme existe via la mapping directe
@@ -183,11 +173,9 @@ class Web3ChainReader(ChainReader):
             except Exception:
                 return None
                 
-        except Exception as e:
-            # En cas d'erreur critique (nœud inaccessible, etc.), lever
-            raise
-        
-        return None
+        except Exception:
+            # En cas d'erreur critique, retourner None
+            return None
     
     def _to_hex(self, value: Any) -> str:
         """Convertit une valeur en chaîne hexadécimale lowercase."""
@@ -204,3 +192,94 @@ class Web3ChainReader(ChainReader):
         if isinstance(value, str):
             return self.w3.to_checksum_address(value)
         return self.w3.to_checksum_address(int(value))
+
+
+class FakeChainReader(ChainReader):
+    """Faux lecteur blockchain pour les tests unitaires (sans réseau).
+    
+    Simule les réponses du contrat DiplomaRegistry sans avoir besoin
+    d'un nœud RPC actif.
+    """
+    
+    def __init__(
+        self,
+        fake_diplomas: dict[str, dict] | None = None,
+    ):
+        """Initialise le lecteur faux.
+        
+        Args:
+            fake_diplomas: Dictionnaire mapping diploma_id -> dict avec
+                les champs du diplôme. Si None, utilise des valeurs par défaut.
+        """
+        if fake_diplomas is None:
+            # Diplômes de démonstration par défaut
+            fake_diplomas = {
+                "DIP-2026-0001": {
+                    "document_hash": "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+                    "issuer": "0xUniversity1",
+                    "issued_at": 1700000000,
+                    "revoked": False,
+                    "exists": True,
+                },
+                "DIP-2026-REVOKED": {
+                    "document_hash": "0xclone",
+                    "issuer": "0xUniversity1",
+                    "issued_at": 1700000000,
+                    "revoked": True,
+                    "exists": True,
+                },
+                "DIP-2026-0002": {
+                    "document_hash": "0xdifferenthash",
+                    "issuer": "0xUniversity2",
+                    "issued_at": 1700000000,
+                    "revoked": False,
+                    "exists": True,
+                },
+            }
+        self.fake_diplomas = fake_diplomas
+    
+    def get_diploma(self, diploma_id: str) -> Optional[DiplomaRecord]:
+        """Récupère un diplôme simulé (sans réseau).
+        
+        Args:
+            diploma_id: Identifiant pseudonymisé du diplôme.
+            
+        Returns:
+            DiplomaRecord simulé ou None si inconnu.
+        """
+        if diploma_id not in self.fake_diplomas:
+            return None
+        
+        d = self.fake_diplomas[diploma_id]
+        return DiplomaRecord(
+            document_hash=d["document_hash"],
+            issuer=d["issuer"],
+            issued_at=d["issued_at"],
+            revoked=d["revoked"],
+            exists=d["exists"],
+        )
+
+
+def get_chain_reader(use_fake: bool = False) -> ChainReader:
+    """Dépendance pour obtenir un lecteur blockchain.
+    
+    Args:
+        use_fake: Si True, retourne un FakeChainReader pour les tests.
+                 Si False, retourne un Web3ChainReader réel.
+    
+    Returns:
+        Un objet ChainReader.
+    """
+    if use_fake:
+        return FakeChainReader()
+    
+    from backend.core.config import settings
+    from backend.app import chain as chain_module
+    
+    return chain_module.Web3ChainReader(
+        rpc_url=settings.rpc_url,
+        contract_address=settings.contract_address,
+        abi_path="backend/app/abi/DiplomaRegistry.json",
+        timeout=10,
+        retries=2,
+    )
