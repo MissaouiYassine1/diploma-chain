@@ -1,60 +1,60 @@
-version: "3.8"
-
+# Stack locale : nœud Hardhat, déploiement, backend FastAPI, frontend Next.js.
+# Lancement : docker compose down && docker compose up --build
 services:
   chain:
-    image: hardhatdev/hardhat:latest
-    container_name: hardhat-chain
+    build: ./contracts
     ports:
       - "8545:8545"
-    environment:
-      - HARDHAT_NETWORK=31337
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8545"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-    volumes:
-      - ./contracts:/contracts
-    command: ["npm", "run", "node"]
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8545',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({jsonrpc:'2.0',id:1,method:'eth_chainId',params:[]})}).then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
 
   deploy:
-    image: node:20-alpine
-    container_name: deployer
-    working_dir: /app
-    volumes:
-      - ./contracts:/app
-    command: >
-      bash -c "cd contracts && npm install && npx hardhat run scripts/deploy.js --network localhost"
+    build: ./contracts
+    command: ["npx", "hardhat", "run", "scripts/deploy.js", "--network", "localhost"]
+    environment:
+      - LOCAL_RPC_URL=http://chain:8545
+      - CONTRACT_ADDRESS=${CONTRACT_ADDRESS:-}
+    depends_on:
+      chain:
+        condition: service_healthy
+    restart: "no"
 
   backend:
     build: ./backend
-    container_name: backend
-    depends_on:
-      - deploy
-      - chain
     ports:
       - "8000:8000"
     environment:
-      - RPC_URL=http://127.0.0.1:8545
-      - CONTRACT_ADDRESS=${CONTRACT_ADDRESS}
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://127.0.0.1:8000/health"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
+      - RPC_URL=http://chain:8545
+      - CONTRACT_ADDRESS=${CONTRACT_ADDRESS:-}
+      - MAX_UPLOAD_MB=10
+    depends_on:
+      deploy:
+        condition: service_completed_successfully
 
   frontend:
-    build: ./frontend
-    container_name: frontend
-    depends_on:
-      - backend
+    build:
+      context: ./frontend
+      args:
+        NEXT_PUBLIC_API_URL: http://localhost:8000
+        NEXT_PUBLIC_CONTRACT_ADDRESS: ${CONTRACT_ADDRESS:-}
+        NEXT_PUBLIC_CHAIN_ID: ${NEXT_PUBLIC_CHAIN_ID:-31337}
     ports:
       - "3000:3000"
+    depends_on:
+      - backend
+
+  # Tests d'intégration contre la stack : docker compose --profile test run --rm backend-test pytest -m integration
+  backend-test:
+    build:
+      context: ./backend
+      target: test
+    profiles: ["test"]
     environment:
-      - NEXT_PUBLIC_API_URL=http://backend:8000
-      - NEXT_PUBLIC_CONTRACT_ADDRESS=${CONTRACT_ADDRESS}
-    healthcheck:
-      test: ["CMD", "wget", "--spider", "-q", "http://localhost:3000/"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
+      - RPC_URL=http://chain:8545
+      - CONTRACT_ADDRESS=${CONTRACT_ADDRESS:-}
+    depends_on:
+      deploy:
+        condition: service_completed_successfully
