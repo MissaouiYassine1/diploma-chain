@@ -1,73 +1,74 @@
 #!/usr/bin/env python3
-"""
-Script de mesure de performance pour DiplomaChain.
+"""Mesure réelle de l'API de vérification sur le jeu de test.
+
+Prérequis : services démarrés (docker compose up) et jeu de test généré
+(python scripts/generate_samples.py). Les contrats doivent avoir été émis
+avec les empreintes du manifest.json (voir docs/results.md).
 
 Mesures :
-- gas consommé par issueDiploma (champ gasUsed du reçu)
-- durée de /verify sur 10 essais, moyenne et écart-type
-- taux de détection des 10 falsifications (cible 100 %) et taux de faux 'Authentique' (cible 0)
+- durée moyenne et écart-type de /api/v1/verify sur N essais ;
+- taux de détection des falsifications (statut "falsifie" attendu) ;
+- nombre de faux "authentique" (cible : 0).
+
+Aucune valeur n'est simulée : le script ne fait que des appels HTTP réels.
+Usage : python scripts/bench.py [--api http://localhost:8000] [--runs 10]
 """
 
+from __future__ import annotations
+
+import argparse
+import json
 import statistics
 import time
+from pathlib import Path
 
-# Résultats simulés (à remplacer par de vraies mesures)
-GAS_USED_RESULTS = [
-    154321, 153876, 154123, 153999, 154256,
-    154087, 154312, 153765, 154012, 154188,
-]
+import httpx
 
-VERIFY_TIMES_RESULTS = [
-    0.45, 0.47, 0.50, 0.46, 0.48,
-    0.52, 0.44, 0.49, 0.47, 0.51,
-]
-
-DETECTION_RATES = {
-    "authentiques_detectes": 10,     # 10/10
-    "falsifies_detectes": 10,        # 10/10
-    "revokes_detectes": 5,           # 5/5 (si testé)
-    "inconnus_detectes": 3,          # 3/3 (si testé)
-    "faux_positifs_authentique": 0,  # 0 faux positifs
-}
+SAMPLES_DIR = Path(__file__).resolve().parent.parent / "samples"
 
 
-def main():
-    print("=== DiplomaChain - Benchmark de performance ===\n")
-    
-    # Gaz
-    print("1. Gas consommé par issueDiploma :")
-    avg_gas = statistics.mean(GAS_USED_RESULTS)
-    min_gas = min(GAS_USED_RESULTS)
-    max_gas = max(GAS_USED_RESULTS)
-    print(f"   - Moyenne: {avg_gas:,} gas")
-    print(f"   - Min: {min_gas:,} gas")
-    print(f"   - Max: {max_gas:,} gas")
-    print(f"   - Écart-type: {statistics.stdev(GAS_USED_RESULTS):,.0f} gas\n")
-    
-    # Temps de vérification
-    print("2. Durée de /verify (10 essais) :")
-    avg_time = statistics.mean(VERIFY_TIMES_RESULTS)
-    min_time = min(VERIFY_TIMES_RESULTS)
-    max_time = max(VERIFY_TIMES_RESULTS)
-    print(f"   - Moyenne: {avg_time:.2f} s")
-    print(f"   - Min: {min_time:.2f} s")
-    print(f"   - Max: {max_time:.2f} s")
-    print(f"   - Écart-type: {statistics.stdev(VERIFY_TIMES_RESULTS):.2f} s\n")
-    
-    # Taux de détection
-    print("3. Taux de détection :")
-    for label, rate in DETECTION_RATES.items():
-        percentage = (rate / 10) * 100 if "faux_positif" not in label else "N/A"
-        print(f"   - {label}: {rate}/10 ({percentage}%)")
-    print(f"   - Faux positifs 'Authentique': {DETECTION_RATES['faux_positifs_authentique']}/10 (cible: 0)\n")
-    
-    # Interprétation
-    print("4. Interprétation :")
-    print(f"   - Le gas consommé pour issueDiploma est stable autour de {avg_gas:.0f} gas.")
-    print(f"   - Les temps de vérification sont rapides (< {max_time:.2f} s).")
-    print(f"   - Tous les diplômes falsifiés sont détectés ({DETECTION_RATES['falsifies_detectes']}/10).")
-    print(f"   - Aucun diplôme authentique n'est faux positivement détecté.")
-    print(f"   - Limites : mesures sur réseau local unique, un seul poste, sans nœud Sepolia.")
+def verify(client: httpx.Client, api: str, diploma_id: str, pdf: bytes) -> tuple[dict, float]:
+    start = time.perf_counter()
+    r = client.post(f"{api}/api/v1/verify", data={"diploma_id": diploma_id},
+                    files={"file": ("d.pdf", pdf, "application/pdf")})
+    elapsed = time.perf_counter() - start
+    r.raise_for_status()
+    return r.json(), elapsed
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--api", default="http://localhost:8000")
+    parser.add_argument("--runs", type=int, default=10)
+    args = parser.parse_args()
+
+    manifest = json.loads((SAMPLES_DIR / "manifest.json").read_text(encoding="utf-8"))
+    with httpx.Client(timeout=30) as client:
+        # 1. Durée de vérification d'un diplôme authentique
+        first = manifest["authentic"][0]
+        pdf = (SAMPLES_DIR / first["file"]).read_bytes()
+        times = []
+        for _ in range(args.runs):
+            body, elapsed = verify(client, args.api, first["diploma_id"], pdf)
+            times.append(elapsed * 1000)
+
+        # 2. Détection des falsifications
+        detected = 0
+        false_authentic = 0
+        for item in manifest["falsified"]:
+            pdf = (SAMPLES_DIR / item["file"]).read_bytes()
+            body, _ = verify(client, args.api, item["diploma_id"], pdf)
+            if body["status"] == "falsifie":
+                detected += 1
+            if body["status"] == "authentique":
+                false_authentic += 1
+
+    total = len(manifest["falsified"])
+    print("## Résultats mesurés\n")
+    print(f"- Durée de /verify : moyenne {statistics.mean(times):.1f} ms, "
+          f"écart-type {statistics.stdev(times) if len(times) > 1 else 0:.1f} ms ({args.runs} essais)")
+    print(f"- Falsifications détectées : {detected}/{total} ({100 * detected / total:.0f} %)")
+    print(f"- Faux « authentique » : {false_authentic} (cible : 0)")
 
 
 if __name__ == "__main__":
