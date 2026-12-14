@@ -10,6 +10,8 @@ Variables :
 from __future__ import annotations
 
 import os
+import subprocess
+from functools import lru_cache
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -64,9 +66,27 @@ def assert_local_only(urls: list[str]) -> None:
             )
 
 
+@lru_cache(maxsize=None)
 def node_container(index: int) -> str:
-    """Nom du conteneur Docker d'un nœud (voir docker-compose.quorum.yml)."""
-    return f"quorum-node-{index}"
+    """Nom du conteneur Docker d'un nœud (voir docker-compose.quorum.yml).
+
+    Docker Compose préfixe le nom du projet (ex. `quorum-quorum-node-3-1`). On retrouve donc le
+    conteneur d'après le label du service `quorum-node-<index>`. Sans Docker, ou si le service est
+    introuvable, on retombe sur le nom simple `quorum-node-<index>`.
+    """
+    service = f"quorum-node-{index}"
+    try:
+        result = subprocess.run(
+            ["docker", "ps", "-a", "--filter", f"label=com.docker.compose.service={service}",
+             "--format", "{{.Names}}"],
+            capture_output=True, text=True, timeout=5, check=False,
+        )
+        names = [n.strip() for n in result.stdout.splitlines() if n.strip()]
+        if result.returncode == 0 and names:
+            return names[0]
+    except (OSError, subprocess.SubprocessError):
+        pass
+    return service
 
 
 def index_of_url(url: str) -> int:
