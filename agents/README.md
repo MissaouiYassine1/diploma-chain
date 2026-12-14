@@ -1,61 +1,78 @@
-# DiplomaChain - Agents de sécurité LangGraph
+# Agents de sécurité DiplomaChain (LangGraph)
+
+Trois agents coopèrent sur le réseau Quorum (Besu IBFT2) pour tester sa résilience :
+
+| Agent | Rôle | Module |
+|---|---|---|
+| **1. Attaquant** | Exécute les 4 scénarios du modèle de menaces (RPC flood, spam de transactions invalides, émission non autorisée, isolement de pair) | `attacker/` |
+| **2. Défenseur** | Limite le débit, redémarre un nœud en panne, constate le contrôle d'accès | `defender/` |
+| **3. Contrôleur** | Surveille les nœuds à chaque passage, lève des alertes, décide qui agit ensuite | `graph/nodes_controller.py`, `monitor/` |
+
+```
+START → controller ──▶ attacker ──▶ controller
+                   ├─▶ defender ──▶ controller
+                   └─▶ END   (après max_iterations)
+```
 
 ## Installation
 
-1. Installer Ollama et tirer le modèle :
-   ```bash
-   ollama pull llama3.1:8b
-   ollama serve
-   ```
+```bash
+python -m venv .venv && source .venv/bin/activate        # Windows : .venv\Scripts\Activate.ps1
+pip install -r agents/requirements.txt                    # versions figées
+```
 
-2. Installer les dépendances :
-   ```bash
-   pip install -r agents/requirements.txt
-   ```
+LLM optionnel : `ollama pull llama3.1:8b`, puis `AGENTS_USE_LLM=1` pour que le contrôleur demande au modèle
+le prochain acteur. Sans Ollama, le routage est déterministe (règles) et ne fait aucun appel réseau.
 
-3. Démarrer le réseau Quorum (Phase A) :
-   ```bash
-   cd infra/quorum
-   docker compose -f docker-compose.quorum.yml up -d
-   ```
+## Lancer le réseau Quorum
 
-4. Vérifier que les nœuds répondent :
-   ```bash
-   ./infra/quorum/check_network.sh
-   ```
+Voir [`infra/quorum/README.md`](../infra/quorum/README.md). Les agents ciblent par défaut
+`http://127.0.0.1:20000, 20002, 20004, 20006` ; `AGENTS_NODE_URLS` les remplace.
 
-## Lancement de l'orchestrateur
+## Lancer les agents
 
 ```bash
-# Mode simulation (dry_run par défaut, pas d'attaque réelle)
-python -m agents.orchestrator --max-iterations 6
+# Simulation (dry_run, défaut) : aucune requête réelle
+python -m agents.orchestrator --max-iterations 12
 
-# Mode exécutoire (lève les dry_run, à utiliser avec précaution)
-python -m agents.orchestrator --max-iterations 6 --execute
+# Actions réelles : uniquement sur 127.0.0.1 / localhost (refusé sinon)
+export CONTRACT_ADDRESS=0x…          # pour le scénario d'émission non autorisée
+python -m agents.orchestrator --max-iterations 12 --execute
+
+# Surveillance seule
+python -m agents.monitor.monitor_agent --interval 5 --cycles 20
 ```
 
-## Schéma de l'état (GraphState)
+Chaque run est archivé dans `agents/data/runs/<run_id>/` (`events.jsonl`, `summary.json`).
 
-L'état partagé transmis entre tous les nœuds du graphe LangGraph contient :
-- `messages` : historique conversationnel
-- `latest_monitor_metrics` : dernier snapshot lu depuis events.jsonl
-- `attack_history` : scénarios déjà joués + résultats
-- `defense_history` : actions déjà prises
-- `next_actor` : "attacker" | "defender" | "end"
-- `iteration_count` : compteur actuel
-- `max_iterations` : plafond d'itérations
+## Sémantique de `success`
 
-## Diagramme Mermaid du graphe
+- `rpc_flood` : réussi si des requêtes échouent (nœud saturé).
+- `invalid_tx_spam` : réussi si le nœud accepte une transaction invalide (validation défaillante).
+- `unauthorized_issue` : réussi si l'émission n'est pas refusée. **Échec = bon résultat** : le contrôle d'accès tient.
+- `peer_isolation` : réussi si le redémarrage du validateur réussit (Docker requis).
 
-```mermaid
-stateGraph
-    supervisor --> attacker --> supervisor
-    supervisor --> defender --> supervisor
-    supervisor --> END
+En dry_run, les résultats suivent le modèle de menaces (flood, spam et isolement réussissent, le contrôle d'accès tient).
+
+## Limites connues
+
+- `enable_rate_limit` n'est pas implémenté en mode réel : Besu n'a pas de limitation de débit native.
+- `peer_isolation` et `restart_node` réels nécessitent Docker et les noms de conteneurs du compose.
+- Le routage LLM n'est pas déterministe ; le routage par règles l'est.
+
+## Tests
+
+```bash
+cd agents && pytest tests
 ```
 
-## Débogage
+Les tests n'utilisent ni Ollama ni le réseau (faux nœuds, serveur RPC local, ports fermés).
 
-- Consulter `agents/data/events.jsonl` pour les événements agents
-- Consulter `agents/data/run_summary.json` pour le résumé d'exécution
-- Utiliser `./infra/quorum/check_network.sh` pour la santé du réseau
+## Notebook d'analyse
+
+```bash
+pip install -r agents/requirements-notebook.txt
+python -m agents.reporting.build_notebook --execute   # notebooks/security_analysis.ipynb
+```
+
+Le notebook embarque toutes les données des runs et le scénario de diplômes sur Quorum.
