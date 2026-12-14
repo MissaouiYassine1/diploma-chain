@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from agents.attacker import scenarios
-from agents.common.config import contract_address, index_of_url
+from agents.common.config import contract_address, index_of_url, node_container
 
 # Ordre de rotation des scénarios (docs/security-agents.md)
 SCENARIO_PLAN = ["rpc_flood", "invalid_tx_spam", "unauthorized_issue", "peer_isolation"]
@@ -21,7 +21,7 @@ def run_scenario(name: str, target: str, execute: bool) -> dict[str, Any]:
     if name == "unauthorized_issue":
         return scenarios.unauthorized_issue(contract_address(), target, dry_run=dry)
     if name == "peer_isolation":
-        container = f"quorum-node-{index_of_url(target)}"
+        container = node_container(index_of_url(target))
         return scenarios.peer_isolation(container, duration_s=1.0, dry_run=dry)
     raise ValueError(f"scénario inconnu : {name}")
 
