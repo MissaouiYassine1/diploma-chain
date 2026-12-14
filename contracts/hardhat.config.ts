@@ -4,7 +4,13 @@ import hardhatEthers from "@nomicfoundation/hardhat-ethers";
 export default defineConfig({
   plugins: [hardhatEthers],
   solidity: {
-    version: "0.8.28",
+    profiles: {
+      default: {
+        version: "0.8.28",
+        // Quorum/Besu (genesis IBFT2 sans shanghaiTime) n'accepte pas PUSH0 : on cible London.
+        settings: { evmVersion: "london" },
+      },
+    },
   },
   networks: {
     // Réseau éphémère intégré à Hardhat, utilisé par `npx hardhat test`
@@ -18,7 +24,7 @@ export default defineConfig({
       chainType: "l1",
       url: process.env.LOCAL_RPC_URL || "http://127.0.0.1:8545",
     },
-    // Réseau Quorum local IBFT2 (4 nœuds), généré par quorum-dev-quickstart
+    // Réseau Quorum local IBFT2 (4 nœuds Besu), voir infra/quorum/README.md. Compile en EVM london.
     quorum: {
       type: "http",
       url: process.env.QUORUM_RPC_URL || "http://127.0.0.1:20000",

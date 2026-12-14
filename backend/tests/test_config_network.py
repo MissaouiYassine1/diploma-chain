@@ -1,6 +1,5 @@
-import pytest
 
-from backend.core.config import get_settings, NETWORK_HARDHAT, NETWORK_QUORUM, DEFAULT_NETWORK
+from backend.core.config import DEFAULT_NETWORK, NETWORK_HARDHAT, NETWORK_QUORUM, get_settings
 
 
 def test_default_network_is_hardhat():
