@@ -342,8 +342,15 @@ cd contracts && npx hardhat compile && node scripts/export-abi.cjs
 5. La révocation est définitive (pas de réactivation).
 6. Taille maximale d'un PDF : 10 Mo (`MAX_UPLOAD_MB`).
 7. Réseaux de test uniquement (Hardhat local, Sepolia). Utilisez HTTPS (TLS) devant le backend dès qu'il sort d'une machine locale.
+8. **Extension sécurité multi-agents (LangGraph + Quorum)** : ce projet ajoute des agents de test de sécurité (attaquant/défenseur) orchestrés par un graphe LangGraph sur un réseau Quorum local. Points clés :
+   - Agents tournent en local uniquement (pas de clé API, pas de service payant).
+   - Modèle par défaut : `llama3.1:8b` via Ollama, modifiable via `AGENTS_LLM_MODEL`.
+   - Tests en `dry_run` par défaut ; lever le flag `--execute` pour activer les appels réels.
+   - Pas d'exploitation cryptographique réelle ; réseau local de développement uniquement.
+   - Deux runs peuvent légèrement différer dans le routage LLM (non déterminisme).
+   - Voir `agents/README.md` pour le lancement et `docs/security-agents.md` pour le modèle de menaces.
 
-Détails : [`docs/security.md`](docs/security.md).
+Détails : [`docs/security-agents.md`](docs/security-agents.md).
 
 ---
 

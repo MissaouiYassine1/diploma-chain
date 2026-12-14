@@ -1,0 +1,52 @@
+# Modèle de menaces et scénarios testés
+
+## Portée
+
+Ce projet vise à démontrer la résilience opérationnelle d'un système multi-agents
+sur Quorum en utilisant LangGraph. **Aucune exploitation cryptographique réelle**
+n'est effectuée ; tous les scénarios sont menés en mode simulation (dry_run) sur
+un réseau de développement local.
+
+## Modèle de menaces
+
+Les scénarios couvrent les catégories suivantes d'attaques applicatives :
+
+1. **RPC Flood** - Surcharge du nœud par un volume élevé de requêtes JSON-RPC.
+   *Objectif* : tester la dégradation du nœud sous charge élevée.
+   *Résultat attendu* : le nœud reste opérationnel mais peut montrer une latence
+   accrue ; le moniteur déclenche une alerte si 3 échecs consécutifs sont détectés.
+
+2. **Invalid TX Spam** - Envoi de transactions invalides en grande quantité.
+   *Objectif* : tester la robustesse du nœau face aux mauvais formats de transaction.
+   *Résultat attendu* : les transactions invalides sont rejetées ; le nœud conserve
+   son état de validité.
+
+3. **Unauthorized Issue** - Tentative d'émission de diplôme sans autorisation.
+   *Objectif* : tester le contrôle d'accès (Access Control).
+   *Résultat attendu* : **taux de succès bas est un BON résultat de sécurité** — cela
+   signifie qu'aucun utilisateur non autorisé n'a pu émettre de diplôme.
+
+4. **Peer Isolation** - Simulation de déconnexion réseau d'un nœud validateur.
+   *Objectif* : tester la résilience du réseau quand un validateur est retiré.
+   *Résultat attendu* : les autres nœuds continuent de produire des blocs ; le réseau
+   reste opérationnel avec les nœuds restants.
+
+## Limites explicites
+
+- **Pas d'exploitation cryptographique réelle** : tous les scénarios de "flood" et
+  "spam" n'envoient que des requêtes RPC standard ou des transactions invalides ;
+  aucune clé privée n'est utilisée pour signer des transactions malveillantes.
+- **Réseau local uniquement** : le réseau Quorum est déployé en local via Docker,
+  pas de connexion à un réseau public.
+- **LLM local non déterministe** : le nœud superviseur utilise Ollama en local ;
+  deux runs peuvent légèrement différer dans le routage (choix d'attacker vs defender)
+  en raison de la nature non déterministe du LLM.
+- **Tests en mode dry_run par défaut** : par défaut, les primitives d'attaque et
+  de défense ne réalisent pas d'appels réseau réels. Le drapeau `--execute` doit
+  être utilisé pour lever les dry_run.
+
+## Liens utiles
+
+- Documentation d'installation : `agents/README.md`
+- Documentation déploiement Quorum : `docs/quorum-deployment.md`
+- Orchestrateur en ligne de commande : `python -m agents.orchestrator --help`
