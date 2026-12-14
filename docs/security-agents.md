@@ -1,5 +1,21 @@
 # Modèle de menaces et scénarios testés
 
+> Mise à jour : trois agents (attaquant, défenseur, contrôleur de surveillance) sur le réseau Quorum
+> Besu IBFT2. Voir `agents/README.md`. Les résultats mesurés sont dans `notebooks/security_analysis.ipynb`.
+
+## Résultats mesurés (réseau local, 4 validateurs)
+
+| Scénario | Run réel (`--execute`, 12 tentatives) | Interprétation |
+|---|---|---|
+| RPC flood (20 req/s, 2 s) | 0 succès sur 3 tentatives, ~2 000 requêtes | Nœud répond, pas de dégradation mesurée à cette charge |
+| Spam de transactions invalides | 0 succès | Le nœud rejette les transactions mal formées |
+| Émission non autorisée | 0 succès | `issueDiploma` revert (`AccessControlUnauthorizedAccount`) : le contrôle d'accès tient |
+| Isolement de pair | 0 succès | Échec : Docker absent de l'environnement de génération |
+
+Les défenses réelles `restart_node` échouent faute de Docker ; en simulation, la boucle complète
+(attaque → détection → défense) fonctionne et la latence de détection est mesurée.
+
+
 ## Portée
 
 Ce projet vise à démontrer la résilience opérationnelle d'un système multi-agents

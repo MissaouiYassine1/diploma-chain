@@ -1,38 +1,55 @@
-# Différences Hardhat vs Quorum
+# Déploiement de DiplomaChain sur Quorum (Besu IBFT2)
 
-## Réseau de développement local
+La plateforme est la même que sur Hardhat : même contrat `DiplomaRegistry`, même backend,
+même règles de statut. Seul le réseau change (`chainId` 1337, IBFT2 à 4 validateurs).
 
-| Aspect | Hardhat (Local) | Quorum (IBFT2) |
-|--------|-----------------|----------------|
-| **Client** | `http://127.0.0.1:8545` | 4 nœuds Besu sur ports `20000`, `20002`, `20004`, `20006` |
-| **Consensus** | Preuve de travail éphémère | IBFT2 (Byzantine Fault Tolerant) |
-| **Finalité** | Instantanée (bloc suivant) | Immédiate une fois le bloc produit par tous les_VALIDATORS |
-| **Reorg** | Possibles si plusieurs blocs au même numéro | Impossible avec IBFT2 (tous les_VALIDATORS signent le même bloc) |
-| **Gas price** | 0 (réseau simulé) | Doit être défini (ex: `gasPrice: 0` en Hardhat) |
-| **Déploiement** | `npx hardhat run --network localhost` | `npx hardhat run --network quorum` |
-| **Compte déployeur** | Clé depuis `.env.example` | Clé depuis `.env.quorum.example` |
+## 1. Démarrer le réseau
 
-## Déploiement sur Quorum
+Voir [`infra/quorum/README.md`](../infra/quorum/README.md) (Docker ou `run-local-nodes.sh`).
 
-1. S'assurer que le réseau Quorum est en cours d'exécution :
-   ```bash
-   cd infra/quorum
-   docker compose -f docker-compose.quorum.yml up -d
-   ```
-2. Déployer le contrat :
-   ```bash
-   cd contracts
-   QUORUM_RPC_URL=http://localhost:20000 QUORUM_DEPLOYER_PRIVATE_KEY=<key> npx hardhat run scripts/deploy.js --network quorum
-   ```
-3. Noter l'adresse du contrat dans `infra/quorum/README.md`.
+## 2. Déployer le contrat
 
-## Points d'entrée RPC
+Avec Hardhat (config `quorum` dans `contracts/hardhat.config.ts`, EVM London) :
 
-Les 4 nœuds exposent des points de terminaison RPC sur les ports suivants :
+```bash
+cd contracts
+npm ci
+QUORUM_RPC_URL=http://127.0.0.1:20000 \
+QUORUM_DEPLOYER_PRIVATE_KEY=0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80 \
+npx hardhat run scripts/deploy.js --network quorum
+```
 
-| Node | URL RPC |
-|------|---------|
-| Node 0 | `http://localhost:20000` |
-| Node 1 | `http://localhost:20002` |
-| Node 2 | `http://localhost:20004` |
-| Node 3 | `http://localhost:20006` |
+La clé ci-dessus est la clé de dev du compte financé dans le genesis, sans valeur réelle.
+Notez l'adresse affichée (`DiplomaRegistry deployed to: 0x…`).
+
+## 3. Configurer le backend et le frontend
+
+Backend (depuis la racine) :
+
+```bash
+export NETWORK=quorum
+export RPC_URL=http://127.0.0.1:20000
+export CONTRACT_ADDRESS=0x…          # adresse déployée
+uvicorn backend.app.main:app --port 8000
+```
+
+Frontend : `NEXT_PUBLIC_CHAIN_ID=1337`, `NEXT_PUBLIC_CONTRACT_ADDRESS=0x…`, puis `npm run dev`.
+
+MetaMask : ajouter un réseau RPC `http://127.0.0.1:20000`, chainId `1337`, symbole `ETH`,
+puis importer la clé de dev ci-dessus pour émettre et révoquer.
+
+## 4. Vérifier le scénario complet
+
+```bash
+export QUORUM_RPC_URL=http://127.0.0.1:20000 CONTRACT_ADDRESS=0x… \
+       QUORUM_DEPLOYER_PRIVATE_KEY=0xac09…ff80
+python backend/scripts/quorum_e2e.py --out agents/data/quorum_e2e.json
+```
+
+Le script émet 4 diplômes, en révoque 1, puis vérifie 7 cas (authentique, révoqué, falsifié, inconnu).
+Il échoue si le contrat contient déjà `DIP-2026-0001` : déployez un contrat neuf.
+
+## Limites
+
+- Le contrat n'est pas audité. Le réseau est local et ne convient pas à de vraies données.
+- Les adresses changent à chaque déploiement, et `NEXT_PUBLIC_*` est figé au build du frontend.
