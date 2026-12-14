@@ -20,8 +20,8 @@ Les défenses réelles `restart_node` échouent faute de Docker ; en simulation,
 
 Ce projet vise à démontrer la résilience opérationnelle d'un système multi-agents
 sur Quorum en utilisant LangGraph. **Aucune exploitation cryptographique réelle**
-n'est effectuée ; tous les scénarios sont menés en mode simulation (dry_run) sur
-un réseau de développement local.
+n'est effectuée ; les scénarios sont menés en simulation (dry_run) ou en réel (`--execute`),
+uniquement sur un réseau de développement local (127.0.0.1).
 
 ## Modèle de menaces
 
@@ -54,7 +54,7 @@ Les scénarios couvrent les catégories suivantes d'attaques applicatives :
   aucune clé privée n'est utilisée pour signer des transactions malveillantes.
 - **Réseau local uniquement** : le réseau Quorum est déployé en local via Docker,
   pas de connexion à un réseau public.
-- **LLM local non déterministe** : le nœud superviseur utilise Ollama en local ;
+- **LLM local non déterministe** : le contrôleur utilise Ollama en local (si `AGENTS_USE_LLM=1`) ;
   deux runs peuvent légèrement différer dans le routage (choix d'attacker vs defender)
   en raison de la nature non déterministe du LLM.
 - **Tests en mode dry_run par défaut** : par défaut, les primitives d'attaque et
