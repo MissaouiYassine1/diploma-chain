@@ -1,76 +1,55 @@
-"""JSONL event logger shared across agents."""
+"""Journal d'événements JSONL partagé par les trois agents.
+
+Chaque ligne : {"timestamp": ISO8601, "agent": ..., "event_type": ..., "payload": {...}}.
+"""
 
 from __future__ import annotations
+
 import json
-import os
 from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+from agents.common.config import data_dir
 
 
-EVENTS_PATH = os.path.join(os.path.dirname(__file__), "..", "data", "events.jsonl")
+def events_path() -> Path:
+    return data_dir() / "events.jsonl"
 
 
-def _ensure_dir() -> None:
-    import os
-    directory = os.path.dirname(EVENTS_PATH)
-    os.makedirs(directory, exist_ok=True)
+def log_event(agent: str, event_type: str, payload: dict[str, Any]) -> dict[str, Any]:
+    """Ajouter un événement au journal et le renvoyer."""
+    entry = {
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "agent": agent,
+        "event_type": event_type,
+        "payload": payload,
+    }
+    with events_path().open("a", encoding="utf-8") as f:
+        f.write(json.dumps(entry, ensure_ascii=False, default=str) + "\n")
+    return entry
 
 
-def read_events() -> list[dict]:
-    """Read all events from the events.jsonl file."""
-    import json, os
-    events_path = os.path.join(os.path.dirname(__file__), "..", "data", "events.jsonl")
-    if not os.path.exists(events_path):
+def read_events(path: Path | None = None) -> list[dict[str, Any]]:
+    """Lire tous les événements ; ignore les lignes corrompues."""
+    target = path or events_path()
+    if not target.exists():
         return []
-    with open(events_path, "r", encoding="utf-8") as f:
-        return [json.loads(line) for line in f if line.strip()]
-
-
-def read_latest_monitor_snapshot() -> dict:
-    """Lire le dernier snapshot monitor.metrics depuis events.jsonl.
-
-    Retourne le dernier dictionnaire dont la clé 'event_type' est
-    'monitor.metrics', ou un dictionnaire vide si aucun événement
-    n'a encore été enregistré.
-    """
-    import json, os
-    events_path = os.path.join(os.path.dirname(__file__), "..", "data", "events.jsonl")
-    if not os.path.exists(events_path):
-        return {}
-    snapshot: dict = {}
-    with open(events_path, "r", encoding="utf-8") as f:
+    events: list[dict[str, Any]] = []
+    with target.open("r", encoding="utf-8") as f:
         for line in f:
             line = line.strip()
             if not line:
                 continue
             try:
-                event = json.loads(line)
+                events.append(json.loads(line))
             except json.JSONDecodeError:
                 continue
-            if event.get("event_type") == "monitor.metrics":
-                # On garde le dernier occurrences
-                snapshot = event.get("payload", {})
-            elif event.get("event_type") == "monitor.alert" and not snapshot:
-                # Garde aussi une alerte si pas encore de metrics
-                snapshot = {"alert": event.get("payload", {})}
-    return snapshot
+    return events
 
 
 def clear_events() -> None:
-    """Remove the events.jsonl file to reset the state between tests."""
-    import os
-    events_path = os.path.join(os.path.dirname(__file__), "..", "data", "events.jsonl")
-    if os.path.exists(events_path):
-        os.remove(events_path)
-
-
-def log_event(agent: str, event_type: str, payload: dict) -> None:
-    """Append a JSON line event to the shared events file.
-
-    Format: {"timestamp": "ISO8601", "agent":..., "event_type":..., "payload":{}}
-    """
-    _ensure_dir()
-    timestamp = datetime.now(timezone.utc).isoformat()
-    entry = {"timestamp": timestamp, "agent": agent, "event_type": event_type, "payload": payload}
-    line = json.dumps(entry, ensure_ascii=False)
-    with open(EVENTS_PATH, "a", encoding="utf-8") as f:
-        f.write(line + "\n")
+    """Vider le journal (au début d'un run)."""
+    target = events_path()
+    if target.exists():
+        target.unlink()
