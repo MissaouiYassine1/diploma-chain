@@ -85,6 +85,9 @@ diploma-chain/
 │   ├── components/        # Notice, classes partagées
 │   ├── lib/               # api.ts (backend), contract.ts (MetaMask), status.ts
 │   └── tests/             # Vitest
+├── agents/                # agents de sécurité LangGraph (attaquant, défenseur, contrôleur)
+├── infra/quorum/          # réseau Quorum (Besu IBFT2) : compose, genesis, scripts
+├── notebooks/             # security_analysis.ipynb : données et analyse
 ├── scripts/hashchain_demo.py   # démo pédagogique : chaîne de hachage en 30 lignes
 ├── docs/                  # documentation détaillée (API, contrat, sécurité…)
 ├── docker-compose.yml     # nœud + déploiement + backend + frontend
@@ -296,6 +299,19 @@ Le workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) s'exécute à
 
 ---
 
+## Réseau Quorum et agents de sécurité
+
+La même plateforme tourne sur un réseau Quorum (Besu IBFT2, 4 validateurs, `chainId` 1337) :
+[`docs/quorum-deployment.md`](docs/quorum-deployment.md). Les agents de sécurité ciblent ce réseau :
+[`agents/README.md`](agents/README.md). Le notebook d'analyse regroupe toutes les données :
+[`notebooks/security_analysis.ipynb`](notebooks/security_analysis.ipynb).
+
+```bash
+./infra/quorum/run-local-nodes.sh start           # ou docker compose -f infra/quorum/docker-compose.quorum.yml up -d
+./infra/quorum/check_network.sh
+cd contracts && QUORUM_RPC_URL=http://127.0.0.1:20000 QUORUM_DEPLOYER_PRIVATE_KEY=0x… npx hardhat run scripts/deploy.js --network quorum
+```
+
 ## Déploiement sur Sepolia
 
 Étape manuelle, avec **un compte de test sans fonds réels** :
@@ -342,13 +358,11 @@ cd contracts && npx hardhat compile && node scripts/export-abi.cjs
 5. La révocation est définitive (pas de réactivation).
 6. Taille maximale d'un PDF : 10 Mo (`MAX_UPLOAD_MB`).
 7. Réseaux de test uniquement (Hardhat local, Sepolia). Utilisez HTTPS (TLS) devant le backend dès qu'il sort d'une machine locale.
-8. **Extension sécurité multi-agents (LangGraph + Quorum)** : ce projet ajoute des agents de test de sécurité (attaquant/défenseur) orchestrés par un graphe LangGraph sur un réseau Quorum local. Points clés :
-   - Agents tournent en local uniquement (pas de clé API, pas de service payant).
-   - Modèle par défaut : `llama3.1:8b` via Ollama, modifiable via `AGENTS_LLM_MODEL`.
-   - Tests en `dry_run` par défaut ; lever le flag `--execute` pour activer les appels réels.
-   - Pas d'exploitation cryptographique réelle ; réseau local de développement uniquement.
-   - Deux runs peuvent légèrement différer dans le routage LLM (non déterminisme).
-   - Voir `agents/README.md` pour le lancement et `docs/security-agents.md` pour le modèle de menaces.
+8. **Extension sécurité multi-agents (LangGraph + Quorum)** : trois agents (attaquant, défenseur, contrôleur de surveillance) sur un réseau Quorum local (Besu IBFT2). Points clés :
+   - Tout tourne en local (pas de clé API payante). LLM optionnel (`AGENTS_USE_LLM=1`, Ollama).
+   - Mode simulation par défaut ; `--execute` n'attaque que `127.0.0.1` / `localhost`.
+   - Aucune exploitation cryptographique réelle : des requêtes RPC et des transactions mal formées.
+   - Voir `agents/README.md` (lancement) et `infra/quorum/README.md` (réseau).
 
 Détails : [`docs/security-agents.md`](docs/security-agents.md).
 
