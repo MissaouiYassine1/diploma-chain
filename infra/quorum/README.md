@@ -1,54 +1,73 @@
-# DiplomaChain Quorum Network
+# Réseau Quorum local (Besu IBFT2)
 
-Local development network consisting of 4 Besu nodes with IBFT2 consensus. Used for testing the multi-agent security extension.
+Réseau de développement à **4 validateurs** (consensus IBFT2, Hyperledger Besu 24.3.0),
+utilisé par la plateforme DiplomaChain et par les agents de sécurité. Il est compatible
+avec la plateforme : `DiplomaRegistry` s'y déploie et le backend le lit comme Hardhat.
 
-## Prerequisites
+> Clés de développement **publiques** (compte financé `0xf39F…2266`, clés des nœuds).
+> Ne jamais les utiliser sur un vrai réseau.
 
-- [Docker](https://docs.docker.com/engine/install/) (tested with version 24+)
-- [Docker Compose](https://docs.docker.com/compose/install/) (v2+)
-- [WSL 2](https://docs.microsoft.com/en-us/windows/wsl/install/) (recommended on Windows)
+## Contenu
 
-## Launch the network
+| Fichier | Rôle |
+|---|---|
+| `ibftConfigFile.json` | Paramètres du réseau (chainId 1337, 4 validateurs, compte financé) |
+| `network/genesis.json` | Genesis généré par Besu (extraData IBFT2 correct) |
+| `network/node-{0..3}/key` | Clé privée de chaque validateur (dev uniquement) |
+| `generate-network.sh` | Régénère `network/` avec Besu (Docker ou binaire local) |
+| `docker-compose.quorum.yml` | Lance les 4 nœuds (IP fixes 172.30.0.10–13, RPC 20000/20002/20004/20006) |
+| `run-local-nodes.sh` | Lance les 4 nœuds directement sur la machine, sans Docker |
+| `check_network.sh` | Vérifie que chaque nœud répond, a des pairs et produit des blocs |
 
-```bash
-cd infra/quorum
-docker compose up -d
-```
+## Démarrage
 
-The network will start with 4 validator nodes. Wait a few seconds for the nodes to agree on the genesis block and start producing blocks.
-
-## RPC Endpoints
-
-Each node exposes an JSON-RPC endpoint on the following ports:
-
-| Node | RPC URL | P2P Port | Purpose |
-|------|---------|----------|---------|
-| Node 0 | `http://localhost:20000` | 21001 | General usage |
-| Node 1 | `http://localhost:20002` | 21001 | General usage |
-| Node 2 | `http://localhost:20004` | 21001 | General usage |
-| Node 3 | `http://localhost:20006` | 21001 | General usage |
-
-## Node Roles (IBFT2 Validators)
-
-All 4 nodes are equal validators in the IBFT2 consensus group. Each node must be running and participating for the network to produce blocks.
-
-## Stop the network
+Avec Docker :
 
 ```bash
 cd infra/quorum
-docker compose down
+docker compose -f docker-compose.quorum.yml up -d
+./check_network.sh          # après ~15 s de stabilisation
 ```
 
-## Health Check
+Sans Docker (binaire Besu 24.3.0 et Java 17+) :
 
-A script is available at `infra/quorum/check_network.sh` to verify all nodes are responding.
+```bash
+export BESU_BIN=/chemin/vers/besu-24.3.0/bin/besu
+./infra/quorum/run-local-nodes.sh start
+./infra/quorum/check_network.sh
+./infra/quorum/run-local-nodes.sh stop
+```
 
-## Genesis Configuration
+## Points d'entrée
 
-The network uses IBFT2 consensus with 4 pre-configured validators. The genesis file `genesis.json` defines the validator public keys and voting weights.
+| Nœud | RPC | Pairs (P2P) |
+|---|---|---|
+| node-0 | `http://127.0.0.1:20000` | bootnode |
+| node-1 | `http://127.0.0.1:20002` | node-0 |
+| node-2 | `http://127.0.0.1:20004` | node-0 |
+| node-3 | `http://127.0.0.1:20006` | node-0 |
 
-## Development Notes
+Chaîne : `chainId` **1337**, gas price minimum 0, base fee EIP-1559 du genesis.
 
-- Node keys are stored in `infra/quorum/node-data/<node-n>/besu/keys/`
-- Node data directories are persisted in `infra/quorum/node-data/<node-n>/besu/data/`
-- To add more validators, extend the `voters` array in `genesis.json` and add corresponding service entries in `docker-compose.quorum.yml`
+## Points techniques vérifiés
+
+- **EVM London, pas Shanghai** : le genesis n'active pas `shanghaiTime`. Solidity 0.8.28 génère
+  par défaut du `PUSH0` (Shanghai), refusé par le réseau. `contracts/hardhat.config.ts` cible donc `london`.
+- **Frais EIP-1559** : le genesis fixe un base fee (1 gwei au départ). Une transaction à frais nuls est
+  refusée (« Gas price below configured minimum »). Les scripts calculent les frais à partir du base fee courant.
+- **extraData IBFT2** : au format RLP (331 octets). `web3.py` attend un format PoA ; le client utilise
+  `ExtraDataToPOAMiddleware` pour lire les blocs.
+
+## Régénérer le réseau
+
+```bash
+./infra/quorum/generate-network.sh
+```
+
+Cela réécrit `network/`. Redéployez ensuite le contrat (voir `docs/quorum-deployment.md`), car les adresses changent.
+
+## Arrêt et remise à zéro
+
+```bash
+docker compose -f docker-compose.quorum.yml down -v   # supprime aussi les volumes de données
+```

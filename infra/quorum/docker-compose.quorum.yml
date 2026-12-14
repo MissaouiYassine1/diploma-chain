@@ -1,65 +1,132 @@
-version: "3.8"
-
+# Réseau Quorum local : 4 nœuds Besu 24.3.0 en consensus IBFT2 (4 validateurs).
+# Génération de la configuration : infra/quorum/generate-network.sh
+# Démarrage : docker compose -f docker-compose.quorum.yml up -d
+# Les nœuds ont des IP fixes sur le réseau 172.30.0.0/24 pour que leurs pairs se trouvent sans DNS.
 services:
   quorum-node-0:
-    image: hyperledger/besu:23.4.0
-    container_name: quorum-node-0
+    image: hyperledger/besu:24.3.0
     restart: unless-stopped
+    user: root
     volumes:
-      - node-0-data:/root/.besu/data
+      - ./network/genesis.json:/config/genesis.json:ro
+      - ./network/node-0/key:/config/key:ro
+      - node-0-data:/var/lib/besu
     ports:
-      - "20000:21000"
-    environment:
-      - BESU_NETWORK_NAME=diploma-chain-ibft
-      - BESU_NODE_NAME=quorum-node-0
-    command: >
-      --config-file=/root/besu/genesis.json
-      --X-violation-reporting-enabled=false
+      - "20000:8545"
+    networks:
+      quorum:
+        ipv4_address: 172.30.0.10
+    command:
+      - --data-path=/var/lib/besu
+      - --genesis-file=/config/genesis.json
+      - --node-private-key-file=/config/key
+      - --network-id=1337
+      - --rpc-http-enabled
+      - --rpc-http-host=0.0.0.0
+      - --rpc-http-port=8545
+      - --rpc-http-api=ETH,NET,WEB3,IBFT,TXPOOL,ADMIN
+      - --rpc-http-cors-origins=all
+      - --host-allowlist=*
+      - --p2p-host=172.30.0.10
+      - --p2p-port=30303
+      - --min-gas-price=0
+      - --revert-reason-enabled
 
   quorum-node-1:
-    image: hyperledger/besu:23.4.0
-    container_name: quorum-node-1
+    image: hyperledger/besu:24.3.0
     restart: unless-stopped
+    user: root
     volumes:
-      - node-1-data:/root/.besu/data
+      - ./network/genesis.json:/config/genesis.json:ro
+      - ./network/node-1/key:/config/key:ro
+      - node-1-data:/var/lib/besu
     ports:
-      - "20002:21000"
-    environment:
-      - BESU_NETWORK_NAME=diploma-chain-ibft
-      - BESU_NODE_NAME=quorum-node-1
-    command: >
-      --config-file=/root/besu/genesis.json
-      --X-violation-reporting-enabled=false
+      - "20002:8545"
+    networks:
+      quorum:
+        ipv4_address: 172.30.0.11
+    command:
+      - --data-path=/var/lib/besu
+      - --genesis-file=/config/genesis.json
+      - --node-private-key-file=/config/key
+      - --network-id=1337
+      - --rpc-http-enabled
+      - --rpc-http-host=0.0.0.0
+      - --rpc-http-port=8545
+      - --rpc-http-api=ETH,NET,WEB3,IBFT,TXPOOL,ADMIN
+      - --rpc-http-cors-origins=all
+      - --host-allowlist=*
+      - --p2p-host=172.30.0.11
+      - --p2p-port=30303
+      - --min-gas-price=0
+      - --revert-reason-enabled
+      - --bootnodes=enode://81a07bbef6114e41791b323c444f09777244e495d1ca77873671234d5273e4c90f23e1ab457b4b4a0408f2fc1e995a0024c84fc64aa288e2110334e038e9c25f@172.30.0.10:30303
 
   quorum-node-2:
-    image: hyperledger/besu:23.4.0
-    container_name: quorum-node-2
+    image: hyperledger/besu:24.3.0
     restart: unless-stopped
+    user: root
     volumes:
-      - node-2-data:/root/.besu/data
+      - ./network/genesis.json:/config/genesis.json:ro
+      - ./network/node-2/key:/config/key:ro
+      - node-2-data:/var/lib/besu
     ports:
-      - "20004:21000"
-    environment:
-      - BESU_NETWORK_NAME=diploma-chain-ibft
-      - BESU_NODE_NAME=quorum-node-2
-    command: >
-      --config-file=/root/besu/genesis.json
-      --X-violation-reporting-enabled=false
+      - "20004:8545"
+    networks:
+      quorum:
+        ipv4_address: 172.30.0.12
+    command:
+      - --data-path=/var/lib/besu
+      - --genesis-file=/config/genesis.json
+      - --node-private-key-file=/config/key
+      - --network-id=1337
+      - --rpc-http-enabled
+      - --rpc-http-host=0.0.0.0
+      - --rpc-http-port=8545
+      - --rpc-http-api=ETH,NET,WEB3,IBFT,TXPOOL,ADMIN
+      - --rpc-http-cors-origins=all
+      - --host-allowlist=*
+      - --p2p-host=172.30.0.12
+      - --p2p-port=30303
+      - --min-gas-price=0
+      - --revert-reason-enabled
+      - --bootnodes=enode://81a07bbef6114e41791b323c444f09777244e495d1ca77873671234d5273e4c90f23e1ab457b4b4a0408f2fc1e995a0024c84fc64aa288e2110334e038e9c25f@172.30.0.10:30303
 
   quorum-node-3:
-    image: hyperledger/besu:23.4.0
-    container_name: quorum-node-3
+    image: hyperledger/besu:24.3.0
     restart: unless-stopped
+    user: root
     volumes:
-      - node-3-data:/root/.besu/data
+      - ./network/genesis.json:/config/genesis.json:ro
+      - ./network/node-3/key:/config/key:ro
+      - node-3-data:/var/lib/besu
     ports:
-      - "20006:21000"
-    environment:
-      - BESU_NETWORK_NAME=diploma-chain-ibft
-      - BESU_NODE_NAME=quorum-node-3
-    command: >
-      --config-file=/root/besu/genesis.json
-      --X-violation-reporting-enabled=false
+      - "20006:8545"
+    networks:
+      quorum:
+        ipv4_address: 172.30.0.13
+    command:
+      - --data-path=/var/lib/besu
+      - --genesis-file=/config/genesis.json
+      - --node-private-key-file=/config/key
+      - --network-id=1337
+      - --rpc-http-enabled
+      - --rpc-http-host=0.0.0.0
+      - --rpc-http-port=8545
+      - --rpc-http-api=ETH,NET,WEB3,IBFT,TXPOOL,ADMIN
+      - --rpc-http-cors-origins=all
+      - --host-allowlist=*
+      - --p2p-host=172.30.0.13
+      - --p2p-port=30303
+      - --min-gas-price=0
+      - --revert-reason-enabled
+      - --bootnodes=enode://81a07bbef6114e41791b323c444f09777244e495d1ca77873671234d5273e4c90f23e1ab457b4b4a0408f2fc1e995a0024c84fc64aa288e2110334e038e9c25f@172.30.0.10:30303
+
+networks:
+  quorum:
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
 
 volumes:
   node-0-data:
