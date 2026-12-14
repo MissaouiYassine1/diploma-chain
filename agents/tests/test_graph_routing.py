@@ -29,7 +29,7 @@ def test_graph_max_iterations_stop():
         mock_llm.invoke.return_value = MagicMock(content='{"next_actor": "attacker"}')
         mock_get_llm.return_value = mock_llm
 
-        # État initial
+        # État initial - next_actor sera déterminé par le supervisor au premier tour
         initial_state = GraphState(
             messages=[],
             latest_monitor_metrics={},
@@ -37,8 +37,7 @@ def test_graph_max_iterations_stop():
             defense_history=[],
             next_actor="attacker",
             iteration_count=0,
-            max_iterations=3,  # S'arrêter après 3 itérations
-            next_actor="supervisor",
+            max_iterations=3,
         )
 
         # Exécution du graphe
