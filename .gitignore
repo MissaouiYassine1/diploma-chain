@@ -18,3 +18,9 @@ backend/samples/
 backend/.ruff_cache/
 frontend/next-env.d.ts
 *.log
+
+# Agents de sécurité (données générées, notebook régénérable)
+agents/data/
+agents/**/__pycache__/
+.pytest_cache/
+notebooks/.ipynb_checkpoints/
