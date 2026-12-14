@@ -82,7 +82,6 @@ jobs:
           cache: pip
           cache-dependency-path: agents/requirements.txt
       - run: pip install -r requirements.txt
-      - run: pip install -r agents/requirements.txt
       - run: pytest tests
 
   docker:
