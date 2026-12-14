@@ -1,171 +1,111 @@
-"""Primitives de défense bas niveau, journaliées, sans LLM.
+"""Primitives de défense (agent 2), une par type de réponse.
 
-Chaque fonction journalise `defender.action` avec `detection_latency_ms`
-(délai depuis l'événement déclencheur présent dans defense_history/attack_history).
+Chaque action journalise `defender.action.<nom>` avec `success` et `detection_latency_ms`
+(délai entre la fin de l'attaque ou l'alerte qui l'a déclenchée et le début de la défense).
 
-Par défaut dry_run=True : aucune action réseau réelle sans dry_run=False explicite.
+Par défaut dry_run=True : aucune action réelle n'est exécutée.
 """
 
 from __future__ import annotations
 
-import json
-import os
+import subprocess
 import time
-from pathlib import Path
+from typing import Any
 
-# Chemin du journal d'événements
-EVENTS_PATH = Path(__file__).parent.parent / "data" / "events.jsonl"
+from agents.common.logging_utils import log_event
 
-# Règles de rate limit en mémoire (pour ce run seulement)
+# Règles de limitation de débit enregistrées pendant le run (simulation)
 _rate_limit_rules: dict[str, float] = {}
 
 
-def _ensure_dir() -> None:
-    EVENTS_PATH.parent.mkdir(parents=True, exist_ok=True)
-
-
-def _log_event(category: str, name: str, payload: dict) -> None:
-    """Journaliser un événement structuré dans events.jsonl."""
-    from agents.common.logging_utils import log_event
-    log_event(
-        agent="defender",
-        event_type=f"{category}.{name}",
-        payload={**payload, "detection_latency_ms": payload.get("detection_latency_ms", 0)},
-    )
-
-
-def scenario_start() -> dict:
+def scenario_start() -> dict[str, Any]:
     """Démarrer le chronométrage d'une action de défense."""
-    return {
-        "start_time": time.time(),
-    }
+    return {"start_time": time.time()}
 
 
 def scenario_end(
-    state: dict,
+    state: dict[str, Any],
     action: str,
     success: bool,
     detection_latency_ms: float = 0.0,
-    details: dict | None = None,
-) -> dict:
-    """Terminer une action de défense et journaliser.
-
-    Args:
-        state: état actuel du suivi
-        action: nom de l'action effectuée (ex. "rate_limit_enabled")
-        success: si l'action a réussi
-        detection_latency_ms: délai de détection en ms
-        details: détails additionnels sur l'action
-
-    Returns:
-        l'état mis à jour avec les infos de fin
-    """
-    state.update({
-        "action": action,
-        "success": success,
-        "detection_latency_ms": detection_latency_ms,
-        "end_time": time.time(),
-        "details": details or {},
-    })
-
-    _log_event("action", action, {
-        "success": success,
-        "detection_latency_ms": detection_latency_ms,
-        "details": details or {},
-    })
-
+    details: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Terminer l'action et journaliser l'événement."""
+    state.update(
+        {
+            "action": action,
+            "success": bool(success),
+            "detection_latency_ms": round(detection_latency_ms, 2),
+            "end_time": time.time(),
+            "details": details or {},
+        }
+    )
+    log_event(
+        "defender",
+        f"defender.action.{action}",
+        {
+            "success": state["success"],
+            "detection_latency_ms": state["detection_latency_ms"],
+            "details": state["details"],
+        },
+    )
     return state
 
 
 def enable_rate_limit(
     node_url: str,
     dry_run: bool = True,
-    state: dict | None = None,
-) -> dict:
-    """Activer le rate limiting sur un nœud (simulation).
+    state: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Limiter le débit des requêtes RPC vers un nœud.
 
-    En dry_run=True, la règle est enregistrée en mémoire sans action réelle.
-    En dry_run=False,ocker restart du nœud (nonImplemented ici par sécurité).
+    Limite connue : Besu n'expose pas de limitation de débit native. En dry_run, la règle est
+    seulement enregistrée. En mode réel, l'action n'est pas implémentée (proxy à ajouter).
     """
-    if state is None:
-        state = scenario_start()
-
+    state = state if state is not None else scenario_start()
     if dry_run:
-        # Enregistrement de la règle en mémoire
         _rate_limit_rules[node_url] = time.time()
-        scenario_end(state, action="rate_limit_enabled", success=True, detection_latency_ms=0.0)
-        return state
-
-    # Mode réel non implémenté pour des raisons de sécurité
-    scenario_end(state, action="rate_limit_enabled", success=False, detection_latency_ms=0.0, details={"error": "real_mode_not_implemented"})
-    return state
+        return scenario_end(state, "rate_limit_enabled", True, details={"node": node_url, "mode": "dry_run"})
+    return scenario_end(
+        state, "rate_limit_enabled", False, details={"node": node_url, "error": "real_mode_not_implemented"}
+    )
 
 
 def restart_node(
     container_name: str,
     dry_run: bool = True,
-    state: dict | None = None,
-) -> dict:
-    """Redémarrer un nœud Docker (action de dernier recours).
-
-    En dry_run=True, l'action est simulée (journalisée).
-    En dry_run=False, exécute `docker restart <container_name>`.
-    """
-    if state is None:
-        state = scenario_start()
-
+    state: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Redémarrer un nœud Docker (action de dernier recours)."""
+    state = state if state is not None else scenario_start()
     if dry_run:
-        # Simulation : journaliser le redémarrage sans l'exécuter
-        scenario_end(
-            state, action="restart_node_initiated", success=True,
-            detection_latency_ms=0.0,
-            details={"container": container_name},
+        return scenario_end(
+            state, "restart_node_initiated", True, details={"container": container_name, "mode": "dry_run"}
         )
-        return state
-
-    # Mode réel : redémarrage du conteneur
-    import subprocess
-
     try:
         result = subprocess.run(
-            ["docker", "restart", container_name],
-            capture_output=True,
-            timeout=10,
+            ["docker", "restart", container_name], capture_output=True, timeout=30, check=False
         )
-        success = result.returncode == 0
-        scenario_end(
-            state, action="restart_node_completed", success=success,
-            detection_latency_ms=0.0,
+        ok = result.returncode == 0
+        return scenario_end(
+            state,
+            "restart_node_completed" if ok else "restart_node_failed",
+            ok,
             details={"container": container_name, "exit_code": result.returncode},
         )
-    except Exception as e:
-        scenario_end(
-            state, action="restart_node_failed", success=False,
-            detection_latency_ms=0.0,
-            details={"container": container_name, "error": str(e)},
+    except (OSError, subprocess.SubprocessError) as exc:
+        return scenario_end(
+            state, "restart_node_failed", False, details={"container": container_name, "error": str(exc)}
         )
-
-    return state
 
 
 def confirm_access_control(
-    details: dict,
+    details: dict[str, Any],
     dry_run: bool = True,
-    state: dict | None = None,
-) -> dict:
-    """Confirmer le contrôle d'accès ( constat, pas d'action réelle ).
-
-    Cette fonction ne modifie jamais l'état du nœud ; elle constate
-    simplement si les conditions d'accès sont remplies.
-    """
-    if state is None:
-        state = scenario_start()
-
-    # Toujours en mode "simulation / constat"
-    scenario_end(
-        state, action="access_control_confirmed", success=True,
-        detection_latency_ms=0.0,
-        details={"confirmed": True, "details": details},
+    state: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Constater que le contrôle d'accès tient (lecture seule, jamais d'action sur le nœud)."""
+    state = state if state is not None else scenario_start()
+    return scenario_end(
+        state, "access_control_confirmed", True, details={"confirmed": True, "checked": details}
     )
-
-    return state

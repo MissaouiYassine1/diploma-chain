@@ -1,6 +1,9 @@
-# Dépendances d'exécution des agents LangGraph (versions figées)
-langgraph==0.2.0
-langchain-core==0.3.0
-langchain-ollama==0.1.0
-ollama==0.5.0
-pydantic==2.10.4
+# Dépendances d'exécution et de test des agents (versions figées, testées ensemble).
+langgraph==1.0.10
+langgraph-checkpoint==3.0.1
+langchain-core==1.2.0
+langchain-ollama==1.0.1
+ollama==0.6.0
+pydantic==2.14.4
+web3==8.0.0
+pytest==9.2.0

@@ -1,45 +1,34 @@
-"""Schéma d'état partagé pour le graphe LangGraph."""
+"""État partagé du graphe LangGraph, transmis de nœud en nœud.
+
+Les listes `*_history` utilisent un reducer `operator.add` : chaque nœud renvoie
+seulement les entrées qu'il ajoute, LangGraph les concatène.
+"""
 
 from __future__ import annotations
 
-from typing import List, Dict, Any, Literal
-from langgraph.graph import StateGraph, add_messages
-from pydantic import BaseModel, Field
+import operator
+from typing import Annotated, Any, Literal, TypedDict
 
 
-class GraphState(BaseModel):
-    """État partagé entre tous les nœuds LangGraph.
+class GraphState(TypedDict, total=False):
+    # Compteur d'itérations du contrôleur et plafond
+    iteration: int
+    max_iterations: int
 
-    Ce dictionnaire TypifiedDict est passé de nœud en nœud
-    via StateGraph. Chaque nœud peut lire et modifier les champs.
-    """
+    # Cibles (URLs RPC des nœuds) et mode (False = dry_run, True = actions réelles locales)
+    targets: list[str]
+    execute: bool
 
-    # Historique conversationnel LangGraph standard
-    # Utilise le reducer 'add_messages' pour concaténer les listes
-    messages: List[Any] = Field(default_factory=list, description="Historique conversationnel")
+    # Surveillance : échecs consécutifs par nœud, dernières métriques, alertes actives
+    failure_counts: dict[str, int]
+    latest_metrics: list[dict[str, Any]]
+    alerts: list[dict[str, Any]]
 
-    # Derniers métriques lues depuis events.jsonl
-    latest_monitor_metrics: Dict[str, Any] = Field(
-        default_factory=dict, description "Dernières métriques de surveillance"
-    )
+    # Historiques (concaténés à chaque passage)
+    attack_history: Annotated[list[dict[str, Any]], operator.add]
+    defense_history: Annotated[list[dict[str, Any]], operator.add]
+    decisions: Annotated[list[dict[str, Any]], operator.add]
 
-    # Historique des scénarios d'attaque déjà joués
-    attack_history: List[Dict[str, Any]] = Field(
-        default_factory=list, description "Historique des attaques"
-    )
-
-    # Historique des actions de défense déjà prises
-    defense_history: List[Dict[str, Any]] = Field(
-        default_factory=list, description "Historique des défenses"
-    )
-
-    # Quel acteur doit agir ensuite
-    next_actor: Literal["attacker", "defender", "end"] = Field(
-        default="attacker", description "Prochain acteur à agir"
-    )
-
- # Nombre d'itérations courantes
-    iteration_count: int = Field(default=0, description "Compteur d'itérations actuel")
-
- # Nombre maximal d'itérations avant arrêt
-    max_iterations: int = Field(default=10, description "Nombre maximal d'itérations")
+    # Dernier acteur qui a agi, et décision courante du contrôleur
+    last_actor: Literal["attacker", "defender", "controller", ""]
+    next_actor: Literal["attacker", "defender", "end"]
