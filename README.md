@@ -388,3 +388,5 @@ Une démo pédagogique d'une chaîne de hachage (sans blockchain réelle) est fo
 ```bash
 python scripts/hashchain_demo.py
 ```
+#   C o m m e n t a i r e   t e s t  
+ 
