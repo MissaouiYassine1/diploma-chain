@@ -4,6 +4,8 @@
 
 Vérification d'authenticité de diplômes par blockchain (projet pédagogique).
 
+> **À usage pédagogique uniquement.** Ne pas utiliser avec de vraies données de diplômes ni sur le réseau principal Ethereum. Les clés Hardhat/Quorum/Sepolia de ce dépôt sont publiques.
+
 Une université enregistre l'**empreinte SHA-256** d'un diplôme dans un smart contract Ethereum. Un employeur dépose ensuite le PDF et obtient immédiatement son statut : **authentique**, **falsifié**, **révoqué** ou **inconnu**, sans avoir à contacter l'université.
 
 Seule l'empreinte est publiée. Le PDF et les données personnelles ne quittent jamais l'environnement de l'université.
