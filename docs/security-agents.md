@@ -5,16 +5,16 @@
 
 ## Résultats mesurés (réseau local, 4 validateurs)
 
-| Scénario | Run réel (`--execute`, 12 tentatives) | Interprétation |
+| Scénario | Run réel (`--execute`, 12 itérations, 2 tentatives/scénario) | Interprétation |
 |---|---|---|
-| RPC flood (20 req/s, 2 s) | 0 succès sur 3 tentatives, ~2 000 requêtes | Nœud répond, pas de dégradation mesurée à cette charge |
-| Spam de transactions invalides | 0 succès | Le nœud rejette les transactions mal formées |
-| Émission non autorisée | 0 succès | `issueDiploma` revert (`AccessControlUnauthorizedAccount`) : le contrôle d'accès tient |
-| Isolement de pair | 0 succès | Échec : Docker absent de l'environnement de génération |
+| RPC flood | 0 succès sur 2 tentatives, ~30 requêtes par rafale | Nœud répond, pas de dégradation mesurée à cette charge |
+| Spam de transactions invalides | 0 succès sur 2 tentatives | Le nœud rejette les transactions mal formées |
+| Émission non autorisée | 0 succès sur 2 tentatives | `issueDiploma` revert (`AccessControlUnauthorizedAccount`) : le contrôle d'accès tient |
+| Isolement de pair | **2 succès sur 2 tentatives** | Docker disponible : l'isolement est effectif |
 
-Les défenses réelles `restart_node` échouent faute de Docker ; en simulation, la boucle complète
-(attaque → détection → défense) fonctionne et la latence de détection est mesurée.
-
+Les défenses réelles `restart_node` **réussissent** (4/4 dans chaque run `--execute`, conteneur
+redémarré avec `exit_code: 0`) : la boucle complète (attaque → détection → défense) est démontrée
+en conditions réelles, pas seulement en simulation.
 
 ## Portée
 
@@ -33,7 +33,7 @@ Les scénarios couvrent les catégories suivantes d'attaques applicatives :
    accrue ; le moniteur déclenche une alerte si 3 échecs consécutifs sont détectés.
 
 2. **Invalid TX Spam** - Envoi de transactions invalides en grande quantité.
-   *Objectif* : tester la robustesse du nœau face aux mauvais formats de transaction.
+   *Objectif* : tester la robustesse du nœud face aux mauvais formats de transaction.
    *Résultat attendu* : les transactions invalides sont rejetées ; le nœud conserve
    son état de validité.
 
@@ -45,7 +45,9 @@ Les scénarios couvrent les catégories suivantes d'attaques applicatives :
 4. **Peer Isolation** - Simulation de déconnexion réseau d'un nœud validateur.
    *Objectif* : tester la résilience du réseau quand un validateur est retiré.
    *Résultat attendu* : les autres nœuds continuent de produire des blocs ; le réseau
-   reste opérationnel avec les nœuds restants.
+   reste opérationnel avec les nœuds restants. **Confirmé en conditions réelles** :
+   le nœud isolé est détecté comme dégradé puis hors service par le moniteur, et le
+   défenseur le redémarre avec succès.
 
 ## Limites explicites
 
@@ -56,10 +58,13 @@ Les scénarios couvrent les catégories suivantes d'attaques applicatives :
   pas de connexion à un réseau public.
 - **LLM local non déterministe** : le contrôleur utilise Ollama en local (si `AGENTS_USE_LLM=1`) ;
   deux runs peuvent légèrement différer dans le routage (choix d'attacker vs defender)
-  en raison de la nature non déterministe du LLM.
+  en raison de la nature non déterministe du LLM. Les runs ci-dessus utilisent le routage
+  par règles (déterministe).
 - **Tests en mode dry_run par défaut** : par défaut, les primitives d'attaque et
   de défense ne réalisent pas d'appels réseau réels. Le drapeau `--execute` doit
   être utilisé pour lever les dry_run.
+- **`enable_rate_limit`** n'est pas implémenté en mode réel : Besu n'a pas de limitation
+  de débit native.
 
 ## Liens utiles
 
