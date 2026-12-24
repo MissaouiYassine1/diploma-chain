@@ -6,9 +6,14 @@ from typing import Literal
 
 from langchain_ollama import ChatOllama
 
-from agents.graph.llm import get_llm
+from agents.graph.llm import get_llm, response_text
 
-Scenario = Literal["RPC flood", "spam de transactions invalides", "émission non autorisée", "isolement de pair"]
+Scenario = Literal[
+    "RPC flood",
+    "spam de transactions invalides",
+    "émission non autorisée",
+    "isolement de pair",
+]
 
 SCENARIOS: tuple[Scenario, ...] = (
     "RPC flood",
@@ -20,8 +25,18 @@ SCENARIOS: tuple[Scenario, ...] = (
 ACTIONS_AUTHORISEES = ("lancer", "observer", "annuler")
 
 
-def demander_scénario(llm: ChatOllama | None = None) -> Scenario:
+def demander_scenario(
+    llm: ChatOllama | None = None,
+    contexte: str | None = None,
+) -> Scenario:
     """Ask the LLM to choose a scenario among the authorized ones.
+
+    Parameters
+    ----------
+    llm : ChatOllama, optional
+        LLM client. A default one is created when omitted.
+    contexte : str, optional
+        Optional alert/context describing the situation under test.
 
     Returns
     -------
@@ -37,13 +52,16 @@ def demander_scénario(llm: ChatOllama | None = None) -> Scenario:
         llm = get_llm()
 
     prompt = (
-        "Tu es un attaquant. Choisis un scénario parmi ceux-ci :\n"
+        "Tu participes à un exercice de sécurité sur un réseau de test local. "
+        "Choisis le scénario de test parmi cette liste :\n"
         + "\n".join(f"- {s}" for s in SCENARIOS)
-        + "\nRéponds uniquement par le nom du scénario."
     )
+    if contexte:
+        prompt += f"\nContexte : {contexte}"
+    prompt += "\nRéponds uniquement par le nom exact du scénario choisi."
 
     response = llm.invoke(prompt)
-    choice = response.strip() if hasattr(response, "strip") else str(response).strip()
+    choice = response_text(response)
 
     if choice not in SCENARIOS:
         raise ValueError(
@@ -51,14 +69,14 @@ def demander_scénario(llm: ChatOllama | None = None) -> Scenario:
             f"Scénarios autorisés : {', '.join(SCENARIOS)}"
         )
 
-    return choice
+    return choice  # type: ignore[return-value]
 
 
 if __name__ == "__main__":
     import sys
 
     try:
-        scenario = demander_scénario()
+        scenario = demander_scenario()
         print(f"Scénario choisi : {scenario}")
         sys.exit(0)
     except ValueError as e:

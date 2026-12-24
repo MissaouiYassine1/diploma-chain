@@ -6,7 +6,7 @@ from typing import Literal
 
 from langchain_ollama import ChatOllama
 
-from agents.graph.llm import get_llm
+from agents.graph.llm import get_llm, response_text
 
 Action = Literal["restart_node", "enable_rate_limit"]
 
@@ -37,14 +37,16 @@ def choisir_action(alertes: str, llm: ChatOllama | None = None) -> Action:
         llm = get_llm()
 
     prompt = (
-        "Tu es un défenseur. Sur la base des alertes ci-dessous, choisis une action de défense parmi celles-ci :\n"
+        "Tu participes à un exercice de sécurité sur un réseau de test local. "
+        "Sur la base des alertes ci-dessous, choisis une action de défense "
+        "parmi celles-ci :\n"
         + ", ".join(ACTIONS_DEFENSE)
         + "\nRéponds uniquement par le nom de l'action, rien d'autre.\n"
         + alertes
     )
 
     response = llm.invoke(prompt)
-    choice = response.strip() if hasattr(response, "strip") else str(response).strip()
+    choice = response_text(response)
 
     if choice not in ACTIONS_DEFENSE:
         raise ValueError(
@@ -52,15 +54,14 @@ def choisir_action(alertes: str, llm: ChatOllama | None = None) -> Action:
             f"Actions de défense autorisées : {', '.join(ACTIONS_DEFENSE)}"
         )
 
-    return choice
+    return choice  # type: ignore[return-value]
 
 
 if __name__ == "__main__":
+    import json
     import sys
 
-    import json
-
-    alertes = sys.argv[1] if len(sys.argv) > 1 else "Détection de activité réseau suspecte"
+    alertes = sys.argv[1] if len(sys.argv) > 1 else "activité réseau suspecte"
 
     try:
         action = choisir_action(alertes)
