@@ -4,7 +4,6 @@ import { connectWallet, revokeDiploma } from "@/lib/contract";
 export default function RevokePage() {
   const [diplomaId, setDiplomaId] = useState("");
   const [connecting, setConnecting] = useState(false);
-  const [transactionHash, setTransactionHash] = useState<string | null>(null);
   const [walletAddress, setWalletAddress] = useState<string | null>(null);
 
   const handleRevoke = async () => {
@@ -25,12 +24,12 @@ export default function RevokePage() {
       setWalletAddress(address);
 
       const txHash = await revokeDiploma(diplomaId.trim());
-      setTransactionHash(txHash);
 
       alert(`Diplôme révoqué !\nTransaction: ${txHash}`);
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error(error);
-      alert(`Erreur : ${error.message}`);
+      const message = error instanceof Error ? error.message : String(error);
+      alert(`Erreur : ${message}`);
     } finally {
       setConnecting(false);
     }

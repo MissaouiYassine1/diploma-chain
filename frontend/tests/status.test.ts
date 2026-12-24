@@ -33,7 +33,7 @@ describe("API client (mocked)", () => {
   });
 
   it("hashPDF succeeds with valid PDF", async () => {
-    ;(hashPDF as any).mockResolvedValueOnce({
+    vi.mocked(hashPDF).mockResolvedValueOnce({
       sha256: "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
       size: 19,
     });
@@ -45,13 +45,13 @@ describe("API client (mocked)", () => {
   });
 
   it("hashPDF throws on invalid file", async () => {
-    ;(hashPDF as any).mockRejectedValueOnce(new Error("Erreur lors du calcul du hash"));
+    vi.mocked(hashPDF).mockRejectedValueOnce(new Error("Erreur lors du calcul du hash"));
     const file = new File(["not a pdf"], "test.txt", { type: "text/plain" });
     await expect(hashPDF(file)).rejects.toThrow();
   });
 
   it("verifyPDF succeeds", async () => {
-    ;(verifyPDF as any).mockResolvedValueOnce({
+    vi.mocked(verifyPDF).mockResolvedValueOnce({
       status: "authentique",
       diploma_id: "DIP-2026-0001",
       computed_hash: "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
@@ -67,7 +67,7 @@ describe("API client (mocked)", () => {
   });
 
   it("verifyPDF throws on invalid inputs", async () => {
-    ;(verifyPDF as any).mockRejectedValueOnce(new Error("Erreur lors de la vérification"));
+    vi.mocked(verifyPDF).mockRejectedValueOnce(new Error("Erreur lors de la vérification"));
     const file = new File(["random"], "test.pdf", { type: "application/pdf" });
     await expect(verifyPDF(file, "INVALID")).rejects.toThrow();
   });

@@ -1,13 +1,11 @@
 import { useState } from "react";
 import { hashPDF } from "@/lib/api";
-import { connectWallet, issueDiploma, getDiploma } from "@/lib/contract";
-import { STATUS_LABELS, STATUS_COLORS } from "@/lib/status";
+import { connectWallet, issueDiploma } from "@/lib/contract";
 
 export default function IssuePage() {
   const [diplomaId, setDiplomaId] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [hash, setHash] = useState<string | null>(null);
-  const [transactionHash, setTransactionHash] = useState<string | null>(null);
   const [connecting, setConnecting] = useState(false);
   const [walletAddress, setWalletAddress] = useState<string | null>(null);
 
@@ -41,12 +39,12 @@ export default function IssuePage() {
       setWalletAddress(address);
 
       const txHash = await issueDiploma(diplomaId.trim(), hashResponse.sha256);
-      setTransactionHash(txHash);
 
       alert(`Diplôme émis ! Hash: ${hashResponse.sha256}\nTransaction: ${txHash}`);
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error(error);
-      alert(`Erreur : ${error.message}`);
+      const message = error instanceof Error ? error.message : String(error);
+      alert(`Erreur : ${message}`);
     } finally {
       setConnecting(false);
     }

@@ -33,9 +33,10 @@ export default function VerifyPage() {
     try {
       const result = await verifyPDF(file, diplomaId.trim());
       setVerifyResult(result);
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error(error);
-      alert(`Erreur : ${error.message}`);
+      const message = error instanceof Error ? error.message : String(error);
+      alert(`Erreur : ${message}`);
     }
   };
 
@@ -87,7 +88,7 @@ export default function VerifyPage() {
               <p className="mt-1 font-medium">{verifyResult.issuer}</p>
             </div>
             <div>
-              <p className="text-gray-500">Date d'émission</p>
+              <p className="text-gray-500">Date d&apos;émission</p>
               <p className="mt-1">{verifyResult.issued_at}</p>
             </div>
             <div>
