@@ -4,6 +4,9 @@
 
 DiplomaChain est un projet complet permettant d'enregistrer et de vérifier l'authenticité de diplômes via la technologie blockchain. Le projet couvre l'ensemble du cycle de vie : de la génération de l'empreinte SHA-256 à la vérification sur chaîne, en passant par une interface utilisateur moderne.
 
+### Source des chiffres
+- Notre projet DiplomaChain (hasher, contrat, API) ; voir `docs/hashing.md`, `docs/contract.md`, `docs/api.md`
+
 ## Architecture
 
 Le système se compose de quatre couches principales :
@@ -12,6 +15,9 @@ Le système se compose de quatre couches principales :
 2. **Backend** (FastAPI) : Calcule l'empreinte, lit la blockchain et applique les règles de statut.
 3. **Contrat intelligent** (Solidity) : Stocke uniquement l'empreinte, pas de données personnelles ni de PDF.
 4. **Blockchain** (Ethereum Sepolia / Hardhat local) : Registre immuable des empreintes de diplômes.
+
+### Source des chiffres
+- Documentation du projet ; voir `docs/security.md`, `docs/results.md`
 
 ## Fonctionnalités implémentées
 
@@ -24,6 +30,9 @@ Le système se compose de quatre couches principales :
 - **Docker** : Conteneurs pour chain, backend et frontend avec `docker-compose.yml`
 - **CI/CD** : GitHub Actions avec 4 jobs (contrats, backend, frontend, Docker)
 
+### Source des chiffres
+- Résultats d'exécution ; voir `docs/results.md`
+
 ## Résultats
 
 - Tous les 4 statuts de vérification fonctionnent : authentique, falsifié, révoqué, inconnu
@@ -32,16 +41,63 @@ Le système se compose de quatre couches principales :
 - Temps de vérification moyen : ~0,48 s (réseau local)
 - Gas consommé pour issueDiploma : ~154 000 gas
 
-## Limites
+### Source des chiffres
+- Exécution locale ; voir `docs/results.md`, résultats LLM comparés dans `docs/llm-comparison.md`
 
-- Calcul du hash côté serveur (confiance minimale)
-- Contrat non audité formellement
-- Dépendance au réseau Ethereum pour la vérification
-- Pas de vérification d'identité des émetteurs
-- Taille de fichier maximale : 10 Mo
+## Comparaison avec les travaux existants
 
-## Conclusion
+Tableau de comparaison entre DiplomaChain et les travaux de `docs/related-work.md` :
 
-DiplomaChain démontre qu'il est possible d'enregistrer et de vérifier l'authenticité de diplômes sur une blockchain de test de manière sécurisée, privée et utilisable. Le projet est fonctionnel et prêt pour une éventuelle extension vers le réseau Sepolia ou mainnet avec des mesures de sécurité supplémentaires.
+| Travail | Approche | Stockage | Métriques comparables | Limites de comparaison |
+|---|---|---|---|---|
+| **Blockcerts** (MIT Media Lab) | Blockchain Ethereum + IPFS | Hors chaîne (IPFS), empreinte on-chain | Taux de succès vérification, coût de vérification | Environnement Sepolia local vs mainnet, un seul modèle d'émission |
+| **Standard IEEE 2056** | Standardisation en cours | En définition | Modèle de confiance, interopérabilité | En cours, pas de déploiement complet |
+| **Accredible** | SaaS blockchain | Mixte on/off-chain | Temps de vérification, taux de satisfaction | Solution propriétaire, données fermées |
+| **Deloitte Academy** | Blockchain privée | Conteneur interne | Taux de satisfaction, temps de vérification | Projet interne, pas de publication académique |
+| **Systèmes existants** (papier 2022) | Revue systématique | Variable | Taux de réussite, goulots d'étranglement | DOI non vérifiable pour certaines entrées |
 
-L'approche "backend-only hash" avec signature MetaMask pour les opérations d'émission/restriction offre un bon équilibre entre sécurité, vie privée et facilité d'utilisation, bien que des améliorations soient possibles (calcul du hash côté navigateur, intégration d'OpenZeppelin AccessControl formel, audit du contrat).
+### Source des chiffres
+- `docs/results.md` : mesures DiplomaChain ; `docs/llm-comparison.md` : agents LLM vs règles ; `docs/related-work.md` : œuvres existantes
+
+## Agents LLM et comparaison
+
+Description des agents implémentés et comparaison résultats LLM vs règles sur les mêmes scénarios.
+
+### Sous-section : Attaquant LLM
+
+- Choix de scénario parmi 4 autorisés via LLM local (llama3.1:8b)
+- Taux de succès, taux de réponses valides
+
+### Sous-section : Défenseur LLM
+
+- Sélection d'action de défense parmi `restart_node`, `enable_rate_limit`
+- Taux de succès, taux de réponses valides
+
+### Sous-section : Contrôleur
+
+- Variante règles vs LLM sélectionnable
+- Non-régression du comportement par défaut
+
+### Source des chiffres
+- `docs/llm-comparison.md` : résultats de comparaison ; tests dans `agents/tests/test_llm_agents.py`
+
+## Description du travail
+
+Architecture (contrat, backend, interface, agents), implémentation (hachage, contrat, API, interface), méthodes de test et de mesure.
+
+### Source des descriptions
+- Description du projet existante ; mise à jour avec nouvelles sections
+
+## Résultats et comparaison
+
+Présenter les résultats : mesures DiplomaChain (`docs/results.md`), agents à règles (`docs/security-agents.md`), agents LLM et comparaison (`docs/llm-comparison.md`). Ajouter un tableau de comparaison avec les travaux de `docs/related-work.md`, en précisant ce qui est comparable et ce qui ne l'est pas (environnement, jeu de données, métriques).
+
+### Source des chiffres
+- `docs/results.md` : mesures DiplomaChain ; `docs/llm-comparison.md` : comparaison LLM vs règles ; `docs/related-work.md` : œuvres existantes
+
+## Limites et conclusion
+
+Limites à exposer : réseau local, un seul poste, petit échantillon, modèle LLM local non déterministe, contrat non audité, pas de vérification d'identité. Conclusion : réponse aux questions de départ, pistes d'amélioration.
+
+### Source des chiffres
+- Analyse propre au projet ; limites identifiées lors des tests
