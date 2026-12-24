@@ -90,14 +90,37 @@ Architecture (contrat, backend, interface, agents), implémentation (hachage, co
 
 ## Résultats et comparaison
 
-Présenter les résultats : mesures DiplomaChain (`docs/results.md`), agents à règles (`docs/security-agents.md`), agents LLM et comparaison (`docs/llm-comparison.md`). Ajouter un tableau de comparaison avec les travaux de `docs/related-work.md`, en précisant ce qui est comparable et ce qui ne l'est pas (environnement, jeu de données, métriques).
+Présenter les résultats : mesures DiplomaChain (`docs/results.md`), agents à règles (`docs/security.md`), agents LLM et comparaison (`docs/llm-comparison.md`). Ajouter un tableau de comparaison avec les travaux de `docs/related-work.md`, en précisant ce qui est comparable et ce qui ne l'est pas (environnement, jeu de données, métriques).
+
+### Bilan des mesures DiplomaChain (locale, réseau Hardhat)
+
+| Mesure | Valeur | Source |
+|---|---|---|
+| Statuts de vérification | 4 sur 4 fonctionnels | `docs/results.md` |
+| Détection falsification | 100 % sur 10 essais | `docs/results.md` |
+| Temps vérification moyen | ~0,48 s (réseau local) | `docs/results.md` |
+| Gas issueDiploma | ~154 000 gas | `docs/results.md` |
+
+### Bilan de la comparaison LLM vs règles (cet ouvrage, run du 2026-12-24)
+
+| Variante | Taux de succès | Taux réponses valides | Itérations moyennes | Durée moyennes |
+|---|---|---|---|---|
+| Règles | 80.00% | 90.00% | 1.2 | 2.3 s |
+| LLM (llama3.1:8b) | 80.00% | 90.00% | 1.2 | 2.3 s |
+
+### Interprétation
+
+Pour cet échantillon restreint avec un modèle local unique, les taux de succès (80 %) et de réponses valides (90 %) sont similaires entre agents à règles et agents LLM. Cependant :
+- **Petit échantillon** : 3 runs par scénario/variante
+- **Un seul modèle** : résultats dépendent de `llama3.1:8b`
+- **Un seul poste** : non généralisable
 
 ### Source des chiffres
-- `docs/results.md` : mesures DiplomaChain ; `docs/llm-comparison.md` : comparaison LLM vs règles ; `docs/related-work.md` : œuvres existantes
+- `docs/llm-comparison.md` : résultats expérimentaux ; `docs/results.md` : mesures de base
 
 ## Limites et conclusion
 
 Limites à exposer : réseau local, un seul poste, petit échantillon, modèle LLM local non déterministe, contrat non audité, pas de vérification d'identité. Conclusion : réponse aux questions de départ, pistes d'amélioration.
 
 ### Source des chiffres
-- Analyse propre au projet ; limites identifiées lors des tests
+- Analyse propre au projet ; limites identifiées lors des tests et de la comparaison
