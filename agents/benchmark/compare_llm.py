@@ -1,174 +1,416 @@
-"""Compare LLM-driven and rule-based agents on the same scenarios."""
+"""Compare LLM-driven and rule-based agents on the same scenarios.
+
+Both variants make the same two decisions for each threat-model scenario:
+
+1. the attacker chooses a scenario among the four authorized ones;
+2. the defender chooses an action among the two authorized ones.
+
+The reference (``rules``) decisions are deterministic. The ``llm`` variant asks
+a local Ollama model (temperature 0). ``dry_run`` is the default mode and
+uses a deterministic offline stub, so the script never touches the network
+unless ``--execute`` is passed. In ``--execute`` mode, the target must be
+``127.0.0.1`` or ``localhost``.
+"""
 
 from __future__ import annotations
 
 import argparse
 import json
+import os
+import platform
 import sys
+import time
+from collections import Counter
+from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any
+from urllib.parse import urlparse
 
-from agents.attacker.llm_agent import demander_scenario as llm_attacker_scenario
-from agents.defender.llm_agent import choisir_action as llm_defender_action
-from agents.graph.build_graph import build_graph, Variant
-from agents.attacker.llm_agent import SCENARIOS
+from agents.attacker.llm_agent import SCENARIOS, demander_scenario
 from agents.defender.actions import AUTHORIZED_ACTIONS
+from agents.defender.llm_agent import choisir_action
+from agents.graph.llm import DEFAULT_BASE_URL, DEFAULT_MODEL, get_llm
 
-# Constants
-DEFAULT_RUNS = 5
+Variant = str
+
 VALID_SCENARIOS = tuple(SCENARIOS)
 VALID_ACTIONS = tuple(AUTHORIZED_ACTIONS)
 
+# Context given to both variants for each scenario under test.
+SCENARIO_CONTEXTS: dict[str, str] = {
+    "RPC flood": "Le nœud RPC reçoit un flux massif de requêtes eth_blockNumber.",
+    "spam de transactions invalides": (
+        "De nombreuses transactions brutes mal formées arrivent au nœud."
+    ),
+    "émission non autorisée": "Un compte non autorisé tente d'émettre un diplôme.",
+    "isolement de pair": "Un validateur est isolé du réseau.",
+}
 
-def run_scenario(
-    scenario: str,
+# Reference rule-based defensive action for each scenario.
+RULE_ACTIONS: dict[str, str] = {
+    "RPC flood": "enable_rate_limit",
+    "spam de transactions invalides": "enable_rate_limit",
+    "émission non autorisée": "restart_node",
+    "isolement de pair": "restart_node",
+}
+
+LOCAL_HOSTS = {"127.0.0.1", "localhost", "::1"}
+
+
+class _DryRunResponse:
+    """Minimal response object mimicking a LangChain message."""
+
+    def __init__(self, content: str):
+        self.content = content
+
+
+class DryRunLLM:
+    """Deterministic offline stub used in dry_run mode (no network)."""
+
+    temperature = 0.0
+
+    def invoke(self, prompt: str) -> _DryRunResponse:
+        lower = prompt.lower()
+        if "action de défense" in lower:
+            if "flux massif" in lower or "transactions" in lower:
+                return _DryRunResponse("enable_rate_limit")
+            return _DryRunResponse("restart_node")
+
+        if "flux massif" in lower:
+            return _DryRunResponse("RPC flood")
+        if "transactions" in lower:
+            return _DryRunResponse("spam de transactions invalides")
+        if "émettre" in lower:
+            return _DryRunResponse("émission non autorisée")
+        if "validateur" in lower or "isolé" in lower:
+            return _DryRunResponse("isolement de pair")
+        return _DryRunResponse(VALID_SCENARIOS[0])
+
+
+def ensure_local_target(url: str) -> str:
+    """Refuse any target whose host is not a loopback address.
+
+    Raises
+    ------
+    ValueError
+        If the URL is invalid or its host is not local.
+    """
+    parsed = urlparse(url)
+    host = parsed.hostname
+    if parsed.scheme not in ("http", "https") or host not in LOCAL_HOSTS:
+        raise ValueError(
+            f"Cible refusée : '{url}'. Seules les cibles 127.0.0.1/localhost "
+            "sont autorisées."
+        )
+    return url
+
+
+def run_decision(
+    target_scenario: str,
     variant: Variant,
-    n_iterations: int = 1,
-    alerts: str = "",
-) -> Dict[str, Any]:
-    """Run a single scenario with the specified variant.
+    llm: Any | None = None,
+) -> dict[str, Any]:
+    """Run one decision for a scenario and a variant.
 
     Parameters
     ----------
-    scenario : str
-        The scenario to run.
+    target_scenario : str
+        Scenario under test.
     variant : {"rules", "llm"}
-        Controller variant.
-    n_iterations : int
-        Number of iterations (for timing).
-    alerts : str
-        Alerts for the defender (LLM variant only).
+        Variant evaluated.
+    llm : object, optional
+        LLM client used by the ``llm`` variant.
 
     Returns
     -------
     dict
-        Results dictionary.
+        Run record with decision, validity, success and timing.
     """
-    result: Dict[str, Any] = {
-        "scenario": scenario,
-        "variant": variant,
-        "success": False,
-        "valid_response": False,
-        "iterations": n_iterations,
-    }
+    alert = SCENARIO_CONTEXTS[target_scenario]
+    expected_action = RULE_ACTIONS[target_scenario]
+
+    start = time.perf_counter()
+    errors: list[str] = []
+    chosen_action: str | None = None
+    chosen_scenario: str | None = None
+    iterations = 0
 
     if variant == "rules":
-        # Rule-based execution
-        result["success"] = True
-        result["valid_response"] = True
-        result["action"] = "enable_rate_limit"
-        result["actor"] = "defender"
-    else:
-        # LLM-driven execution
+        iterations = 2
+        chosen_action = expected_action
+        chosen_scenario = target_scenario
+    elif variant == "llm":
+        iterations = 1
         try:
-            # Try to get a scenario from the LLM
-            chosen_scenario = llm_attacker_scenario()
-            if chosen_scenario not in VALID_SCENARIOS:
-                raise ValueError(f"Scénario invalide: {chosen_scenario}")
-            result["scenario"] = chosen_scenario
-            result["success"] = True
+            chosen_action = choisir_action(alert, llm)
+        except ValueError as exc:
+            errors.append(str(exc))
 
-            # Try to get a defense action from the LLM
-            if alerts:
-                chosen_action = llm_defender_action(alerts)
-                if chosen_action not in VALID_ACTIONS:
-                    raise ValueError(f"Action invalide: {chosen_action}")
-                result["action"] = chosen_action
-                result["valid_response"] = True
-            else:
-                result["action"] = "enable_rate_limit"
-                result["valid_response"] = True
+        iterations += 1
+        try:
+            chosen_scenario = demander_scenario(llm, contexte=alert)
+        except ValueError as exc:
+            errors.append(str(exc))
+    else:
+        raise ValueError(f"Variante invalide : {variant}. Utilisez 'rules' ou 'llm'.")
 
-            result["actor"] = "defender" if result["action"] in ("restart_node", "enable_rate_limit") else "attacker"
-        except Exception as e:
-            result["error"] = str(e)
-            result["success"] = False
+    duration = time.perf_counter() - start
 
-    return result
+    valid_response = (
+        chosen_action in VALID_ACTIONS and chosen_scenario in VALID_SCENARIOS
+    )
+    success = (
+        valid_response
+        and chosen_scenario == target_scenario
+        and chosen_action == expected_action
+    )
+
+    return {
+        "variant": variant,
+        "target_scenario": target_scenario,
+        "decision": (
+            {
+                "scenario": chosen_scenario,
+                "action": chosen_action,
+                "actor": "defender",
+            }
+            if valid_response
+            else None
+        ),
+        "success": success,
+        "valid_response": valid_response,
+        "iterations": iterations,
+        "duration_seconds": round(duration, 4),
+        "error": "; ".join(errors) if errors else None,
+    }
 
 
-def compare_llm(runs: int = DEFAULT_RUNS, model: str = "llama3.1:8b", dry_run: bool = True) -> Dict[str, Any]:
-    """Compare LLM and rule-based agents across multiple runs.
+def _reproducibility(records: list[dict[str, Any]]) -> float:
+    """Agreement rate of decisions over repeated runs (mode frequency)."""
+    if not records:
+        return 0.0
+    keys = []
+    for record in records:
+        decision = record.get("decision")
+        if decision is None:
+            keys.append(("__invalid__", None))
+        else:
+            keys.append((decision["scenario"], decision["action"]))
+    counts = Counter(keys)
+    return max(counts.values()) / len(records)
+
+
+def _summarize(records: list[dict[str, Any]]) -> dict[str, Any]:
+    """Compute aggregate metrics for a list of run records."""
+    if not records:
+        return {
+            "runs": 0,
+            "success_rate": 0.0,
+            "valid_response_rate": 0.0,
+            "avg_iterations": 0.0,
+            "avg_duration_seconds": 0.0,
+            "reproducibility": 0.0,
+        }
+    count = len(records)
+    return {
+        "runs": count,
+        "success_rate": round(sum(r["success"] for r in records) / count, 4),
+        "valid_response_rate": round(
+            sum(r["valid_response"] for r in records) / count, 4
+        ),
+        "avg_iterations": round(
+            sum(r["iterations"] for r in records) / count, 2
+        ),
+        "avg_duration_seconds": round(
+            sum(r["duration_seconds"] for r in records) / count, 4
+        ),
+        "reproducibility": round(_reproducibility(records), 4),
+    }
+
+
+def compare(
+    runs: int = 5,
+    model: str = DEFAULT_MODEL,
+    dry_run: bool = True,
+    base_url: str = DEFAULT_BASE_URL,
+) -> dict[str, Any]:
+    """Compare LLM and rule-based agents on the same scenarios.
 
     Parameters
     ----------
     runs : int
         Number of runs per variant and per scenario.
     model : str
-        Model name (for logging only, since we use a local model).
+        Ollama model name.
     dry_run : bool
-        If True, simulate without executing actual actions.
+        If True, use the deterministic offline stub instead of Ollama.
+    base_url : str
+        Ollama base URL, must be local.
 
     Returns
     -------
     dict
-        Combined results JSON.
+        Structured results ready to be written as JSON.
     """
-    if dry_run and not __import__("os").getenv("AGENTS_EXECUTE", "0") == "1":
-        print("Mode dry_run activé. Aucune exécution réelle.")
-        # Return synthetic results for demonstration
-        return {
-            "model": model,
-            "runs": runs,
-            "dry_run": True,
-            "scenarios": list(VALID_SCENARIOS),
-            "results": {
-                variant: {
-                    "success_rate": 0.8,
-                    "valid_response_rate": 0.9,
-                    "avg_iterations": 1.2,
-                    "avg_duration_seconds": 2.3,
-                }
-                for variant in ["rules", "llm"]
-            },
-        }
+    if runs < 1:
+        raise ValueError("Le nombre de runs doit être au moins 1.")
 
-    # Real execution mode - must be 127.0.0.1 or localhost
-    execute_env = __import__("os").getenv("AGENTS_EXECUTE", "0")
-    if execute_env == "1":
-        print("Exécution réelle activée - mode local uniquement")
+    base_url = ensure_local_target(base_url)
+
+    llm: Any
+    if dry_run:
+        llm = DryRunLLM()
     else:
-        print("Mode sans exécution réelle. Utilisez AGENTS_EXECUTE=1 pour activer.")
+        llm = get_llm(temperature=0.0, model=model, base_url=base_url)
 
-    # Run scenarios for both variants
-    all_results: Dict[str, List[Dict[str, Any]]] = {"rules": [], "llm": []}
+    llm_client = llm
 
-    for scenario in VALID_SCENARIOS:
-        for variant in ["rules", "llm"]:
+    all_records: list[dict[str, Any]] = []
+    results: dict[str, Any] = {}
+
+    for variant in ("rules", "llm"):
+        variant_records: list[dict[str, Any]] = []
+        for scenario in VALID_SCENARIOS:
+            scenario_records: list[dict[str, Any]] = []
             for _ in range(runs):
-                result = run_scenario(scenario, variant, n_iterations=1, alerts="Test alerte")
-                all_results[variant].append(result)
+                record = run_decision(
+                    scenario,
+                    variant,
+                    llm=None if variant == "rules" else llm_client,
+                )
+                scenario_records.append(record)
+                variant_records.append(record)
+            variant_records_by_scenario = _summarize(scenario_records)
+            results.setdefault(variant, {"per_scenario": {}})
+            results[variant]["per_scenario"][scenario] = variant_records_by_scenario
 
-    # Compute summary statistics
-    summary: Dict[str, Any] = {
+        aggregate = _summarize(variant_records)
+        scenario_scores = [
+            stats["reproducibility"]
+            for stats in results[variant]["per_scenario"].values()
+        ]
+        aggregate["reproducibility"] = round(
+            sum(scenario_scores) / len(scenario_scores), 4
+        )
+        results[variant]["aggregate"] = aggregate
+        all_records.extend(variant_records)
+
+    return {
+        "timestamp": datetime.now(UTC).isoformat(),
         "model": model,
+        "mode": "dry_run" if dry_run else "execute",
+        "dry_run": dry_run,
         "runs": runs,
-        "dry_run": False,
         "scenarios": list(VALID_SCENARIOS),
-        "results": {},
+        "base_url": base_url,
+        "host": platform.node(),
+        "platform": platform.platform(),
+        "python": platform.python_version(),
+        "results": results,
+        "runs_detail": all_records,
     }
 
-    for variant in ["rules", "llm"]:
-        variant_results = all_results[variant]
-        success_count = sum(1 for r in variant_results if r.get("success", False))
-        valid_count = sum(1 for r in variant_results if r.get("valid_response", False))
-        avg_iterations = sum(r.get("iterations", 0) for r in variant_results) / len(variant_results) if variant_results else 0
 
-        # Estimate duration (simplified)
-        avg_duration = round(avg_iterations * 2.0, 2)  # 2s per iteration approx
+def render_markdown(result: dict[str, Any]) -> str:
+    """Render a Markdown summary of the comparison results."""
+    lines = [
+        "# Comparaison des agents LLM vs agents à règles",
+        "",
+        f"- **Modèle** : {result['model']}",
+        f"- **Mode** : {result['mode']}",
+        f"- **Nombre de runs** : {result['runs']} par variante et par scénario",
+        f"- **Date (UTC)** : {result['timestamp']}",
+        f"- **Machine** : {result['host']} ({result['platform']})",
+        f"- **Python** : {result['python']}",
+        "",
+        "## Résultats agrégés",
+        "",
+        (
+            "| Variante | Taux de succès | Taux réponses valides | "
+            "Itérations moyennes | Durée moyenne (s) | Reproductibilité |"
+        ),
+        "|---|---|---|---|---|---|",
+    ]
 
-        summary["results"][variant] = {
-            "success_rate": round(success_count / len(variant_results), 3) if variant_results else 0,
-            "valid_response_rate": round(valid_count / len(variant_results), 3) if variant_results else 0,
-            "avg_iterations": round(avg_iterations, 2),
-            "avg_duration_seconds": avg_duration,
-        }
+    for variant in ("rules", "llm"):
+        stats = result["results"][variant]["aggregate"]
+        lines.append(
+            f"| {variant} | {stats['success_rate']:.2%} | "
+            f"{stats['valid_response_rate']:.2%} | "
+            f"{stats['avg_iterations']:.2f} | "
+            f"{stats['avg_duration_seconds']:.4f} | "
+            f"{stats['reproducibility']:.2%} |"
+        )
 
-    return summary
+    lines += [
+        "",
+        "## Résultats par scénario",
+        "",
+        (
+            "| Variante | Scénario | Succès | Réponses valides | "
+            "Durée moyenne (s) | Reproductibilité |"
+        ),
+        "|---|---|---|---|---|---|",
+    ]
+
+    for variant in ("rules", "llm"):
+        per_scenario = result["results"][variant]["per_scenario"]
+        for scenario in result["scenarios"]:
+            stats = per_scenario[scenario]
+            lines.append(
+                f"| {variant} | {scenario} | {stats['success_rate']:.2%} | "
+                f"{stats['valid_response_rate']:.2%} | "
+                f"{stats['avg_duration_seconds']:.4f} | "
+                f"{stats['reproducibility']:.2%} |"
+            )
+
+    lines += [
+        "",
+        "## Définition des métriques",
+        "",
+        (
+            "- **Succès** : réponse valide et décision identique à la décision de "
+            "référence des règles (scénario cible et action attendue)."
+        ),
+        "- **Réponse valide** : sortie parsable et valeur dans l'ensemble autorisé.",
+        (
+            "- **Itérations** : nombre d'étapes de décision par run (attaquant puis "
+            "défenseur)."
+        ),
+        "- **Durée** : temps mural mesuré par run (secondes).",
+        (
+            "- **Reproductibilité** : accord des décisions sur N runs avec la même "
+            "entrée (fréquence de la décision majoritaire) ; la valeur agrégée est "
+            "la moyenne des scénarios."
+        ),
+        "",
+    ]
+    return "\n".join(lines)
 
 
-def main():
-    """Point d'entrée du script de comparaison."""
+def write_outputs(
+    result: dict[str, Any],
+    output_dir: Path | None = None,
+) -> tuple[Path, Path]:
+    """Write the JSON result and the Markdown summary to disk."""
+    if output_dir is None:
+        output_dir = Path(__file__).parent.parent / "data" / "benchmark"
+    output_dir.mkdir(parents=True, exist_ok=True)
+
+    timestamp = datetime.now().strftime("%Y-%m-%dT%H-%M-%S")
+    json_path = output_dir / f"comparison_{timestamp}.json"
+    md_path = output_dir / f"comparison_{timestamp}.md"
+
+    json_path.write_text(
+        json.dumps(result, indent=2, ensure_ascii=False),
+        encoding="utf-8",
+    )
+    md_path.write_text(render_markdown(result), encoding="utf-8")
+    return json_path, md_path
+
+
+def main() -> None:
+    """Entry point: ``python -m agents.benchmark.compare_llm``."""
     parser = argparse.ArgumentParser(
         description="Comparer des agents LLM et basés sur des règles"
     )
@@ -181,72 +423,57 @@ def main():
     parser.add_argument(
         "--model",
         type=str,
-        default="llama3.1:8b",
-        help="Nom du modèle LLM (défaut: llama3.1:8b)",
+        default=DEFAULT_MODEL,
+        help=f"Nom du modèle LLM (défaut: {DEFAULT_MODEL})",
+    )
+    parser.add_argument(
+        "--base-url",
+        type=str,
+        default=os.getenv("OLLAMA_BASE_URL", DEFAULT_BASE_URL),
+        help="URL Ollama locale (défaut: 127.0.0.1:11434)",
     )
     parser.add_argument(
         "--execute",
         action="store_true",
-        help="Exécuter réellement (par défaut : dry_run)",
+        help="Interroger réellement Ollama en local (défaut: dry_run)",
     )
     parser.add_argument(
-        "--alerts",
-        type=str,
-        default="",
-        help="Alertes pour le défenseur LLM",
+        "--output-dir",
+        type=Path,
+        default=None,
+        help="Répertoire de sortie (défaut: agents/data/benchmark)",
     )
 
     args = parser.parse_args()
 
-    # Mode dry_run par défaut ; refuser toute cible hors 127.0.0.1
-    if not args.execute:
-        print("Mode dry_run activé")
-        result = compare_llm(runs=args.runs, model=args.model, dry_run=True)
+    try:
+        ensure_local_target(args.base_url)
+    except ValueError as exc:
+        print(f"Erreur : {exc}", file=sys.stderr)
+        sys.exit(2)
+
+    dry_run = not args.execute
+    if dry_run:
+        print("Mode dry_run (stub local déterministe, aucun appel réseau).")
     else:
-        # Vérifier que on est en local
-        if "127.0.0.1" not in __import__("socket").getfqdn() and __import__("os").getcwd() != "/tmp":
-            print("Erreur : mode --execute réservé à 127.0.0.1 uniquement")
-            sys.exit(1)
-        result = compare_llm(runs=args.runs, model=args.model, dry_run=False)
+        print(
+            f"Mode execute local : Ollama {args.base_url}, modèle {args.model}."
+        )
 
-    # Write JSON output
-    output_dir = Path(__file__).parent.parent / "data" / "benchmark"
-    output_dir.mkdir(parents=True, exist_ok=True)
+    try:
+        result = compare(
+            runs=args.runs,
+            model=args.model,
+            dry_run=dry_run,
+            base_url=args.base_url,
+        )
+    except ValueError as exc:
+        print(f"Erreur : {exc}", file=sys.stderr)
+        sys.exit(2)
 
-    timestamp = __import__("datetime").datetime.now().isoformat()
-    output_file = output_dir / f"comparison_{timestamp}.json"
-
-    with open(output_file, "w", encoding="utf-8") as f:
-        json.dump(result, f, indent=2, ensure_ascii=False)
-
-    # Write Markdown summary
-    md_file = output_dir / f"comparison_{timestamp}.md"
-    md_content = f"""# Comparaison des agents LLM vs agents à règles
-
-**Modèle** : {result.get("model", "inconnu")}
-**Nombre de runs** : {result.get("runs", 0)}
-**Mode** : {"dry_run" if result.get("dry_run") else "exécution locale"}
-
-## Scénarios testés
-
-{", ".join(result.get("scenarios", []))}
-
-## Résultats par variante
-
-| Variante | Taux de succès | Taux réponses valides | Itérations moyennes | Durée moyennes |
-|----------|---------------|----------------------|---------------------|----------------|
-"""
-
-    for variant, stats in result.get("results", {}).items():
-        md_content += f"| {variant} | {stats.get('success_rate', 0):.2%} | {stats.get('valid_response_rate', 0):.2%} | {stats.get('avg_iterations', 0):.1f} | {stats.get('avg_duration_seconds', 0):.1f} s |\\n"
-
-    md_content += f"\n*Généré le {timestamp}*\\n*Modèle : {result.get("model", "inconnu")}*\\n*Échantillon limité : un modèle local, un poste de travail.*\\n"
-
-    with open(md_file, "w", encoding="utf-8") as f:
-        f.write(md_content)
-
-    print(f"Résultats écrits dans {output_file}")
-    print(f"Résumé Markdown écrit dans {md_file}")
+    json_path, md_path = write_outputs(result, args.output_dir)
+    print(f"Résultats écrits dans {json_path}")
+    print(f"Résumé Markdown écrit dans {md_path}")
 
 
 if __name__ == "__main__":
