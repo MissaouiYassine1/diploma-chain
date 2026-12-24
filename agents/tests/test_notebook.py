@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-import subprocess
-import sys
 from pathlib import Path
 
+import nbformat
 import pytest
+from nbclient import NotebookClient
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 NOTEBOOK_PATH = REPO_ROOT / "notebooks" / "security_analysis.ipynb"
@@ -21,27 +21,6 @@ DATA_FILES = (
 )
 
 
-def _run_notebook(path: Path = NOTEBOOK_PATH) -> subprocess.CompletedProcess:
-    """Run the notebook with nbconvert (no network, no Docker)."""
-    return subprocess.run(
-        [
-            sys.executable,
-            "-m",
-            "nbconvert",
-            "--to",
-            "notebook",
-            "--execute",
-            "--inplace",
-            "--ExecutePreprocessor.timeout=120",
-            str(path),
-        ],
-        capture_output=True,
-        text=True,
-        cwd=str(REPO_ROOT),
-        check=False,
-    )
-
-
 @pytest.mark.smoke
 def test_notebook_donnees_versionnees():
     """All versioned data snapshots must exist."""
@@ -52,8 +31,6 @@ def test_notebook_donnees_versionnees():
 @pytest.mark.smoke
 def test_notebook_has_cells():
     """Verify the notebook has the expected number of cells."""
-    import nbformat
-
     with open(NOTEBOOK_PATH, encoding="utf-8") as f:
         nb = nbformat.read(f, as_version=4)
 
@@ -63,18 +40,17 @@ def test_notebook_has_cells():
 
 @pytest.mark.smoke
 def test_notebook_executes_end_to_end():
-    """Execute the notebook and verify no cell raises an error."""
-    result = _run_notebook()
-    assert result.returncode == 0, (
-        f"Notebook execution failed:\n"
-        f"stdout: {result.stdout[-2000:]}\n"
-        f"stderr: {result.stderr[-2000:]}"
-    )
-
-    import nbformat
-
+    """Execute the notebook in memory and verify no cell raises an error."""
     with open(NOTEBOOK_PATH, encoding="utf-8") as f:
         nb = nbformat.read(f, as_version=4)
+
+    client = NotebookClient(
+        nb,
+        timeout=120,
+        kernel_name="python3",
+        resources={"metadata": {"path": str(REPO_ROOT)}},
+    )
+    client.execute()
 
     code_cells = [cell for cell in nb.cells if cell.cell_type == "code"]
     errors = [
