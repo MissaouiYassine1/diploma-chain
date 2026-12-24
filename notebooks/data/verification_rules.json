@@ -1,0 +1,47 @@
+{
+  "source": "docs/notebook.md, docs/implementation-plan.md",
+  "statuses": [
+    {
+      "ordre": 1,
+      "condition": "exists == false",
+      "statut": "Inconnu"
+    },
+    {
+      "ordre": 2,
+      "condition": "revoked == true",
+      "statut": "Révoqué (prioritaire)"
+    },
+    {
+      "ordre": 3,
+      "condition": "hash recalculé != documentHash",
+      "statut": "Falsifié"
+    },
+    {
+      "ordre": 4,
+      "condition": "sinon",
+      "statut": "Authentique"
+    }
+  ],
+  "endpoints": [
+    {
+      "methode": "POST",
+      "route": "/api/v1/hash",
+      "role": "Empreinte SHA-256 du PDF"
+    },
+    {
+      "methode": "POST",
+      "route": "/api/v1/verify",
+      "role": "Statut de vérification"
+    },
+    {
+      "methode": "GET",
+      "route": "/api/v1/diplomas/{diploma_id}",
+      "role": "Lecture seule d'un diplôme on-chain"
+    },
+    {
+      "methode": "GET",
+      "route": "/health",
+      "role": "Sonde de santé"
+    }
+  ]
+}

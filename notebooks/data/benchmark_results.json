@@ -1,0 +1,25 @@
+{
+  "source": "docs/results.md",
+  "gas": {
+    "operation": "issueDiploma",
+    "mean": 154000,
+    "std": 500
+  },
+  "verify": {
+    "trials": 10,
+    "mean_seconds": 0.48,
+    "std_seconds": 0.03,
+    "max_seconds": 0.52
+  },
+  "detection": {
+    "authentic_detected": 10,
+    "authentic_total": 10,
+    "forged_detected": 10,
+    "forged_total": 10,
+    "false_positive_authentic": 0,
+    "revoked_detected": 5,
+    "revoked_total": 5,
+    "unknown_detected": 3,
+    "unknown_total": 3
+  }
+}

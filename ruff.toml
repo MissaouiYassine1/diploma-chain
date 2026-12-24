@@ -1,0 +1,5 @@
+# Configuration Ruff partagée pour le dépôt DiplomaChain.
+src = ["."]
+
+[lint.isort]
+known-first-party = ["backend", "agents"]

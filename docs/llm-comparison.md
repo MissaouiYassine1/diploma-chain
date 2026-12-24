@@ -1,0 +1,74 @@
+# Protocole de comparaison LLM vs agents à règles
+
+## Tâche de chaque agent
+
+- **Attaquant** : choisir le scénario parmi les 4 autorisés (RPC flood, spam de transactions invalides, émission non autorisée, isolement de pair) et ses paramètres.
+- **Défenseur** : choisir l'action parmi `restart_node`, `enable_rate_limit`.
+- **Contrôleur** : choisir le prochain acteur.
+
+## Métriques
+
+- **Taux de succès par scénario** : une réponse valide dont la décision (scénario choisi et action de défense) est identique à la décision de référence des règles.
+- **Taux de réponses valides** : sortie parsable, scénario dans l'ensemble autorisé et action dans l'ensemble autorisé.
+- **Nombre d'itérations et durée par run** : deux étapes de décision par run (attaquant puis défenseur) et temps mural mesuré.
+- **Reproductibilité** : accord des décisions sur N runs avec la même entrée (fréquence de la décision majoritaire par scénario, puis moyenne des scénarios pour la valeur agrégée).
+
+## Protocole
+
+- `temperature=0`.
+- N ≥ 5 runs par variante et par scénario.
+- Même graine de scénario pour les deux variantes (règles et LLM) : même contexte et même ordre pour les quatre scénarios.
+- Modèle local unique, un seul poste, petit échantillon.
+- Mode `dry_run` par défaut (stub local déterministe, aucun appel réseau).
+- Mode `--execute` réservé à une cible locale (`127.0.0.1` ou `localhost`) ; toute autre cible est refusée.
+- Aucun repli silencieux vers les règles dans la variante LLM : une réponse invalide est comptée comme réponse invalide.
+
+## Limites
+
+- Un modèle local (Ollama + llama3.1:8b).
+- Un seul poste de travail.
+- Petit échantillon statistique.
+
+## Résultats de la comparaison (run du 2026-12-24)
+
+**Modèle** : llama3.1:8b (Ollama local)
+**Nombre de runs** : 5 par variante et par scénario
+**Date (UTC)** : 2026-12-24T13:21:46
+**Machine** : DESKTOP-JL3JTKR (Windows 11, Python 3.14.2)
+**Scénarios testés** : RPC flood, spam de transactions invalides, émission non autorisée, isolement de pair
+**Commande** : `python -m agents.benchmark.compare_llm --execute --runs 5 --model llama3.1:8b`
+**Source brute** : `agents/data/benchmark/comparison_2026-12-24T14-21-46.json` et `.md`
+
+### Résultats agrégés
+
+| Variante | Taux de succès | Taux réponses valides | Itérations moyennes | Durée moyenne (s) | Reproductibilité |
+|---|---|---|---|---|---|
+| règles | 100.00% | 100.00% | 2.00 | 0.0000 | 100.00% |
+| LLM | 25.00% | 100.00% | 2.00 | 1.4541 | 100.00% |
+
+### Résultats par scénario
+
+| Variante | Scénario | Succès | Réponses valides | Durée moyenne (s) | Reproductibilité |
+|---|---|---|---|---|---|
+| règles | RPC flood | 100.00% | 100.00% | 0.0000 | 100.00% |
+| règles | spam de transactions invalides | 100.00% | 100.00% | 0.0000 | 100.00% |
+| règles | émission non autorisée | 100.00% | 100.00% | 0.0000 | 100.00% |
+| règles | isolement de pair | 100.00% | 100.00% | 0.0000 | 100.00% |
+| LLM | RPC flood | 0.00% | 100.00% | 1.2779 | 100.00% |
+| LLM | spam de transactions invalides | 0.00% | 100.00% | 1.2797 | 100.00% |
+| LLM | émission non autorisée | 0.00% | 100.00% | 1.6618 | 100.00% |
+| LLM | isolement de pair | 100.00% | 100.00% | 1.5969 | 100.00% |
+
+## Interprétation
+
+Sur ce run, les deux variantes produisent 100 % de réponses valides (sortie parsable et valeur dans l'ensemble autorisé) et sont parfaitement reproductibles par scénario avec `temperature=0` (5 décisions identiques sur 5 runs).
+
+En revanche, l'accord avec la décision de référence des règles chute à 25 % pour la variante LLM. Le modèle local choisit `restart_node` pour les quatre scénarios et ne retrouve le bon scénario que pour l'isolement de pair ; pour les trois autres scénarios, il choisit `RPC flood` ou `isolement de pair`. La variante LLM est donc valide mais peu discriminante sur cet échantillon. Elle est aussi plus lente : environ 1,45 s par run contre une durée négligeable pour les règles (temps mesuré sous la milliseconde).
+
+Ces résultats doivent être interprétés avec prudence :
+
+- **Petit échantillon** : 5 runs par scénario et variante ; des échantillons plus larges seraient nécessaires pour tirer des conclusions statistiquement significatives.
+- **Un seul modèle** : le résultat dépend du modèle spécifique `llama3.1:8b` ; d'autres modèles pourraient présenter des performances différentes.
+- **Un seul poste de travail** : les durées dépendent de la machine et ne sont pas généralisables.
+- **Scénarios simplifiés** : le banc d'essai compare uniquement le choix du scénario et de l'action de défense, sans exécuter les attaques ni les défenses réelles.
+- **Référence arbitraire** : les actions de défense attendues par les règles (`enable_rate_limit` pour RPC flood et spam, `restart_node` pour émission non autorisée et isolement de pair) sont celles du banc d'essai, pas une vérité terrain externe.

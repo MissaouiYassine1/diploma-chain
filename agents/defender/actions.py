@@ -109,3 +109,15 @@ def confirm_access_control(
     return scenario_end(
         state, "access_control_confirmed", True, details={"confirmed": True, "checked": details}
     )
+
+
+# Actions de défense autorisées pour les agents LLM et le banc de comparaison.
+ActionDefense = str
+
+RESTART_NODE = "restart_node"
+ENABLE_RATE_LIMIT = "enable_rate_limit"
+
+AUTHORIZED_ACTIONS = [
+    RESTART_NODE,
+    ENABLE_RATE_LIMIT,
+]

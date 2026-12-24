@@ -1,0 +1,19 @@
+{
+  "source": "agents/benchmark/compare_llm.py (décisions de référence)",
+  "scenarios": [
+    "RPC flood",
+    "spam de transactions invalides",
+    "émission non autorisée",
+    "isolement de pair"
+  ],
+  "authorized_actions": [
+    "restart_node",
+    "enable_rate_limit"
+  ],
+  "rule_actions": {
+    "RPC flood": "enable_rate_limit",
+    "spam de transactions invalides": "enable_rate_limit",
+    "émission non autorisée": "restart_node",
+    "isolement de pair": "restart_node"
+  }
+}

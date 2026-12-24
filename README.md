@@ -129,11 +129,12 @@ diploma-chain/
 │   └── tests/             # Vitest
 ├── agents/                # agents de sécurité LangGraph
 │   ├── attacker/ defender/ monitor/ graph/   # les trois agents et le graphe
+│   ├── benchmark/         # comparatif agents LLM vs règles
 │   ├── orchestrator.py    # point d'entrée : python -m agents.orchestrator
-│   ├── reporting/         # génération du notebook d'analyse
+│   ├── reporting/         # génération des notebooks d'analyse
 │   └── tests/             # tests unitaires (sans réseau ni LLM)
 ├── infra/quorum/          # réseau Quorum (Besu IBFT2) : compose, genesis, scripts
-├── notebooks/             # security_analysis.ipynb : données et analyse
+├── notebooks/             # security_analysis.ipynb + données versionnées notebooks/data/
 ├── scripts/
 │   ├── hashchain_demo.py  # démo pédagogique : chaîne de hachage en 30 lignes
 │   ├── ci-local.sh        # reproduit la CI backend + agents en local
@@ -527,12 +528,14 @@ python -m agents.monitor.monitor_agent --interval 5 --cycles 20
 
 Chaque run affiche un résumé JSON et est archivé dans `agents/data/runs/<run_id>/` (`events.jsonl`, `summary.json`). Ce dossier est ignoré par Git. Le routage par LLM est optionnel (`AGENTS_USE_LLM=1`, Ollama local) ; sans lui, le routage est déterministe.
 
-Pour régénérer le notebook d'analyse à partir des runs :
+Pour régénérer le notebook d'analyse hors ligne à partir des données versionnées (`notebooks/data/`) :
 
 ```bash
 pip install -r agents/requirements-notebook.txt
 python -m agents.reporting.build_notebook --execute   # écrit notebooks/security_analysis.ipynb
 ```
+
+Le notebook historique des runs Quorum (`notebooks/quorum_security_analysis.ipynb`) se régénère avec `python -m agents.reporting.build_quorum_notebook --execute` lorsqu'un dossier `agents/data/runs/` existe.
 
 Pour interpréter les résultats (par exemple, pourquoi un échec de `unauthorized_issue` est un *bon* résultat) : [`agents/README.md`](agents/README.md) et [`docs/security-agents.md`](docs/security-agents.md).
 
@@ -615,10 +618,14 @@ Détails : [`docs/security.md`](docs/security.md) et [`docs/security-agents.md`]
 | [`docs/results.md`](docs/results.md) | Mesures et résultats (à compléter) |
 | [`docs/report.md`](docs/report.md) | Rapport |
 | [`docs/implementation-plan.md`](docs/implementation-plan.md) | Plan d'implémentation |
+| [`docs/llm-comparison.md`](docs/llm-comparison.md) | Comparaison agents LLM vs règles |
+| [`docs/notebook.md`](docs/notebook.md) | Inventaire des données et du notebook |
+| [`docs/related-work.md`](docs/related-work.md) | Travaux connexes et références vérifiées |
 | [`agents/README.md`](agents/README.md) | Agents : lancement, sémantique de `success`, limites |
 | [`infra/quorum/README.md`](infra/quorum/README.md) | Réseau Quorum : fichiers, ports, régénération |
 | [`contracts/README.md`](contracts/README.md), [`frontend/README.md`](frontend/README.md) | Commandes propres à chaque dossier |
-| [`notebooks/security_analysis.ipynb`](notebooks/security_analysis.ipynb) | Données et analyse de sécurité |
+| [`notebooks/security_analysis.ipynb`](notebooks/security_analysis.ipynb) | Analyse reproductible à partir des données versionnées |
+| [`notebooks/quorum_security_analysis.ipynb`](notebooks/quorum_security_analysis.ipynb) | Données et analyse des runs Quorum |
 
 Une démo pédagogique d'une chaîne de hachage (sans blockchain réelle) est fournie dans `scripts/hashchain_demo.py` :
 

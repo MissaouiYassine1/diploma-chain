@@ -72,7 +72,10 @@ Les tests n'utilisent ni Ollama ni le réseau (faux nœuds, serveur RPC local, p
 
 ```bash
 pip install -r agents/requirements-notebook.txt
-python -m agents.reporting.build_notebook --execute   # notebooks/security_analysis.ipynb
+python -m agents.reporting.build_quorum_notebook --execute   # notebooks/quorum_security_analysis.ipynb
 ```
 
-Le notebook embarque toutes les données des runs et le scénario de diplômes sur Quorum.
+Le notebook Quorum embarque toutes les données des runs et le scénario de diplômes sur Quorum.
+Le notebook reproductible hors ligne `notebooks/security_analysis.ipynb` est généré par
+`agents.reporting.build_notebook` à partir des instantanés versionnés de `notebooks/data/`
+(voir `docs/notebook.md`).
