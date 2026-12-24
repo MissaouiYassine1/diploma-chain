@@ -1,7 +1,17 @@
 from __future__ import annotations
 
-from typing import Optional, Literal
+from enum import Enum
+from typing import Literal
+
 from pydantic import BaseModel, Field, validator
+
+
+class VerificationStatus(str, Enum):
+    """Statut de vérification d'un diplôme."""
+    AUTHENTIQUE = "authentique"
+    FALSIFIE = "falsifié"
+    REVOQUE = "révoqué"
+    INCONNU = "inconnu"
 
 
 # --- Schémas de requête ---
@@ -63,15 +73,3 @@ class VerifyResponse(BaseModel):
 class ErrorResponse(BaseModel):
     """Format d'erreur standard."""
     detail: str
-
-
-# Énumération locale pour les schémas Pydantic
-from enum import Enum as PyEnum
-
-
-class APIVerificationStatus(PyEnum):
-    """Statuts de disponibilité dans les schémas API."""
-    AUTHENTIQUE = "authentique"
-    FALSIFIE = "falsifié"
-    REVOQUE = "révoqué"
-    INCONNU = "inconnu"

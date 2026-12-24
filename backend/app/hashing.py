@@ -1,5 +1,5 @@
 import hashlib
-from typing import BinaryIO, Tuple
+from typing import BinaryIO
 
 
 def sha256_bytes(data: bytes) -> str:
@@ -7,7 +7,7 @@ def sha256_bytes(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-def sha256_stream(stream: BinaryIO, chunk_size: int = 65536) -> Tuple[str, int]:
+def sha256_stream(stream: BinaryIO, chunk_size: int = 65536) -> tuple[str, int]:
     """Return (SHA-256 hex digest, total size) by reading the stream in chunks."""
     hasher = hashlib.sha256()
     size = 0

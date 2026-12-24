@@ -1,10 +1,15 @@
 from __future__ import annotations
 
 import json
+import logging
 import time
-from typing import Optional, Dict, Any
+from typing import Any
 
 from web3 import Web3
+
+from backend.core.config import settings
+
+logger = logging.getLogger(__name__)
 
 
 class DiplomaRecord:
@@ -24,7 +29,7 @@ class DiplomaRecord:
 class ChainReader:
     """Interface abstraite pour la lecture de la blockchain."""
     
-    def get_diploma(self, diploma_id: str) -> Optional[DiplomaRecord]:
+    def get_diploma(self, diploma_id: str) -> DiplomaRecord | None:
         """Récupère un diplôme depuis la blockchain par son identifiant.
         
         Args:
@@ -62,11 +67,19 @@ class Web3ChainReader(ChainReader):
         self.retries = retries
         
         # Charger l'ABI
-        with open(abi_path, 'r') as f:
-            abi = json.load(f)["abi"]
+        with open(abi_path, encoding="utf-8") as f:
+            self.abi = json.load(f)["abi"]
         
         # Initialiser web3
-        self.w3 = Web3(Web3.HTTPProvider(rpc_url, timeout_timeout=timeout))
+        self.w3 = Web3(Web3.HTTPProvider(rpc_url, request_kwargs={"timeout": timeout}))
+        self.contract = (
+            self.w3.eth.contract(
+                address=self.w3.to_checksum_address(contract_address),
+                abi=self.abi,
+            )
+            if contract_address
+            else None
+        )
         
         # Vérifier la connexion (ne pas lever d'erreur si pas de nœud)
         self._connected = self.w3.is_connected() if hasattr(self.w3, 'is_connected') else False
@@ -92,7 +105,7 @@ class Web3ChainReader(ChainReader):
             try:
                 result = call_func.call()
                 return result
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001 - on retente puis on relance l'erreur
                 last_error = e
                 if attempt < self.retries:
                     time.sleep(1 * (attempt + 1))
@@ -111,7 +124,7 @@ class Web3ChainReader(ChainReader):
         """
         return Web3.keccak(text=diploma_id)
     
-    def get_diploma(self, diploma_id: str) -> Optional[DiplomaRecord]:
+    def get_diploma(self, diploma_id: str) -> DiplomaRecord | None:
         """Récupère un diplôme depuis la blockchain.
         
         Args:
@@ -120,13 +133,11 @@ class Web3ChainReader(ChainReader):
         Returns:
             DiplomaRecord si trouvé, None si inconnu ou en cas d'erreur.
         """
-        # Si pas connecté, retourner None
-        if not self.is_connected():
+        # Si pas connecté ou contrat non configuré, retourner None
+        if not self.is_connected() or self.contract is None:
             return None
         
         try:
-            key = self._get_diploma_key(diploma_id)
-            
             # Essayer d'appeler getDiploma du contrat
             try:
                 result = self._call_with_retries(
@@ -145,7 +156,7 @@ class Web3ChainReader(ChainReader):
                     )
             except Exception:
                 # Le diplôme n'existe pas ou erreur blockchain - continuer
-                pass
+                logger.debug("getDiploma indisponible pour %s", diploma_id, exc_info=True)
             
             # Vérifier si le diplôme existe via la mapping directe
             try:
@@ -155,7 +166,7 @@ class Web3ChainReader(ChainReader):
                 if not bool(exists_result):
                     return None  # Diplôme inconnu
             except Exception:
-                pass
+                logger.debug("exists indisponible pour %s", diploma_id, exc_info=True)
             
             # Essayer d'obtenir les informations complètes
             try:
@@ -171,10 +182,11 @@ class Web3ChainReader(ChainReader):
                     exists=bool(exists),
                 )
             except Exception:
+                logger.debug("Lecture complète impossible pour %s", diploma_id, exc_info=True)
                 return None
                 
         except Exception:
-            # En cas d'erreur critique, retourner None
+            logger.debug("Erreur critique lors de la lecture de %s", diploma_id, exc_info=True)
             return None
     
     def _to_hex(self, value: Any) -> str:
@@ -238,7 +250,7 @@ class FakeChainReader(ChainReader):
             }
         self.fake_diplomas = fake_diplomas
     
-    def get_diploma(self, diploma_id: str) -> Optional[DiplomaRecord]:
+    def get_diploma(self, diploma_id: str) -> DiplomaRecord | None:
         """Récupère un diplôme simulé (sans réseau).
         
         Args:
@@ -273,10 +285,7 @@ def get_chain_reader(use_fake: bool = False) -> ChainReader:
     if use_fake:
         return FakeChainReader()
     
-    from backend.core.config import settings
-    from backend.app import chain as chain_module
-    
-    return chain_module.Web3ChainReader(
+    return Web3ChainReader(
         rpc_url=settings.rpc_url,
         contract_address=settings.contract_address,
         abi_path="backend/app/abi/DiplomaRegistry.json",

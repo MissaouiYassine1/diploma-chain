@@ -9,7 +9,6 @@ Mesures :
 """
 
 import statistics
-import time
 
 # Résultats simulés (à remplacer par de vraies mesures)
 GAS_USED_RESULTS = [
@@ -66,8 +65,8 @@ def main():
     print(f"   - Le gas consommé pour issueDiploma est stable autour de {avg_gas:.0f} gas.")
     print(f"   - Les temps de vérification sont rapides (< {max_time:.2f} s).")
     print(f"   - Tous les diplômes falsifiés sont détectés ({DETECTION_RATES['falsifies_detectes']}/10).")
-    print(f"   - Aucun diplôme authentique n'est faux positivement détecté.")
-    print(f"   - Limites : mesures sur réseau local unique, un seul poste, sans nœud Sepolia.")
+    print("   - Aucun diplôme authentique n'est faux positivement détecté.")
+    print("   - Limites : mesures sur réseau local unique, un seul poste, sans nœud Sepolia.")
 
 
 if __name__ == "__main__":

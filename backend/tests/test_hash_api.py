@@ -1,7 +1,7 @@
-import pytest
 from fastapi.testclient import TestClient
-from backend.app.main import app, get_chain_reader, VerificationStatus
+
 from backend.app.chain import FakeChainReader
+from backend.app.main import app, get_chain_reader
 
 # Remplacer le lecteur blockchain par un lecteur factice pour les tests
 app.dependency_overrides[get_chain_reader] = lambda: FakeChainReader()
@@ -51,7 +51,7 @@ def test_verify_authentic():
         "/api/v1/hash",
         files={"file": ("test.pdf", pdf_content, "application/pdf")},
     )
-    hash_data = hash_resp.json()
+    assert hash_resp.status_code == 200
     
     # Ensuite vérifier
     verify_resp = client.post(
@@ -74,7 +74,7 @@ def test_verify_falsified():
         "/api/v1/hash",
         files={"file": ("test.pdf", pdf_content, "application/pdf")},
     )
-    hash_data = hash_resp.json()
+    assert hash_resp.status_code == 200
     
     # Modifier le contenu pour faussifier le hash
     modified_pdf = b"%PDF-1.5 modified content"
@@ -126,7 +126,6 @@ def test_get_diploma_known():
         data={"diploma_id": "DIP-2026-0001"},
     )
     assert verify_resp.status_code == 200
-    data = verify_resp.json()
     # Vérifier la route /diplomas/{id}
     get_resp = client.get("/api/v1/diplomas/DIP-2026-0001")
     assert get_resp.status_code == 200

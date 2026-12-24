@@ -1,22 +1,18 @@
 from __future__ import annotations
 
-from enum import Enum
-from fastapi import FastAPI, UploadFile, File, HTTPException, Depends, Path, Form
-from fastapi.responses import JSONResponse
-from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
-from starlette import status
+from typing import Annotated
 
-from backend.app.schemas import (
-    HashRequest,
-    HashResponse,
-    VerifyResponse,
-    ErrorResponse,
-    HealthCheck,
-)
+from fastapi import Depends, FastAPI, File, Form, HTTPException, Path, UploadFile
+
+from backend.app.chain import ChainReader, get_chain_reader
 from backend.app.hashing import sha256_bytes
-from backend.app.chain import get_chain_reader, ChainReader
-from backend.core.config import settings
-
+from backend.app.schemas import (
+    ErrorResponse,
+    HashResponse,
+    HealthCheck,
+    VerificationStatus,
+    VerifyResponse,
+)
 
 # Création de l'application FastAPI
 app = FastAPI(
@@ -26,18 +22,6 @@ app = FastAPI(
     docs_url="/docs",
     openapi_url="/openapi.json",
 )
-
-
-class VerificationStatus(str, Enum):
-    """Statut de vérification d'un diplôme."""
-    AUTHENTIQUE = "authentique"
-    FALSIFIE = "falsifié"
-    REVOQUE = "révoqué"
-    INCONNU = "inconnu"
-
-
-# Reconstruction du modèle VerifyResponse après définition de VerificationStatus
-VerifyResponse.model_rebuild()
 
 
 @app.get("/health", response_model=HealthCheck, summary="Vérifier l'état du service")
@@ -57,7 +41,7 @@ async def health_check() -> HealthCheck:
     summary="Calculer l'empreinte SHA-256 d'un PDF",
 )
 async def compute_hash(
-    file: UploadFile = File(..., description="Fichier PDF à hacher"),
+    file: Annotated[UploadFile, File(description="Fichier PDF à hacher")],
 ) -> HashResponse:
     """Calculer le hash SHA-256 d'un fichier PDF téléchargé.
     
@@ -108,9 +92,9 @@ async def compute_hash(
     summary="Vérifier l'authenticité d'un diplôme",
 )
 async def verify_diploma(
-    diploma_id: str = Form(..., description="Identifiant pseudonymisé du diplôme"),
-    file: UploadFile = File(..., description="Fichier PDF à vérifier"),
-    chain_reader_chain: ChainReader = Depends(get_chain_reader),
+    diploma_id: Annotated[str, Form(description="Identifiant pseudonymisé du diplôme")],
+    file: Annotated[UploadFile, File(description="Fichier PDF à vérifier")],
+    chain_reader_chain: Annotated[ChainReader, Depends(get_chain_reader)],
 ) -> VerifyResponse:
     """Vérifier l'authenticité d'un diplôme.
     
@@ -146,10 +130,10 @@ async def verify_diploma(
     # Récupérer le diplôme depuis la blockchain
     try:
         record = chain_reader_chain.get_diploma(diploma_id)
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 - toute erreur RPC devient une 503
         raise HTTPException(
             status_code=503,
-            detail=f"Blockchain inaccessible : {str(e)}",
+            detail=f"Blockchain inaccessible : {e!s}",
         )
     
     if record is None:
@@ -184,8 +168,8 @@ async def verify_diploma(
     summary="Récupérer les informations d'un diplôme",
 )
 async def get_diploma(
-    diploma_id: str = Path(..., description="Identifiant pseudonymisé du diplôme"),
-    chain_reader_chain: ChainReader = Depends(get_chain_reader),
+    diploma_id: Annotated[str, Path(description="Identifiant pseudonymisé du diplôme")],
+    chain_reader_chain: Annotated[ChainReader, Depends(get_chain_reader)],
 ) -> VerifyResponse:
     """Récupérer les informations d'un diplôme depuis la blockchain.
     
@@ -202,10 +186,10 @@ async def get_diploma(
     """
     try:
         record = chain_reader_chain.get_diploma(diploma_id)
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 - toute erreur RPC devient une 503
         raise HTTPException(
             status_code=503,
-            detail=f"Blockchain inaccessible : {str(e)}",
+            detail=f"Blockchain inaccessible : {e!s}",
         )
     
     if record is None:

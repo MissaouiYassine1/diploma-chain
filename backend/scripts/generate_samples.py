@@ -8,8 +8,7 @@ et 10 falsifications pour tests de détection.
 
 import hashlib
 import os
-import struct
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 # Constants
 OUTPUT_DIR = os.path.join(os.path.dirname(__file__), "..", "..", "..", "backend", "samples")
@@ -52,14 +51,14 @@ def generate_pdf_content_fixture(diploma_id: str, is_falsified: bool = False) ->
         content = f"""
         %Faux diplôme: {diploma_id}
         Ce diplôme a été modifié ou falsifié.
-        Date de modification: {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M:%S UTC')}
+        Date de modification: {datetime.now(UTC).strftime('%Y-%m-%d %H:%M:%S UTC')}
         """
     else:
         content = f"""
         %Diplôme authentique: {diploma_id}
         Université de démonstration
         Département d'informatique
-        Date d'émission: {datetime.now(timezone.utc).strftime('%Y-%m-%d')}
+        Date d'émission: {datetime.now(UTC).strftime('%Y-%m-%d')}
         """
     
     # Footer factice
@@ -118,7 +117,7 @@ def main():
         print(f"       {description}")
     
     # Résumé
-    print(f"\n=== Résumé ===")
+    print("\n=== Résumé ===")
     print(f"Diplômes authentiques: {len(authentic_samples)}")
     print(f"Faux diplômes: {len(falsified_samples)}")
     print(f"Emplacement: {SAMPLES_DIR}")
@@ -126,7 +125,7 @@ def main():
     # Écrire un fichier de summary
     summary_path = os.path.join(os.path.dirname(__file__), "..", "..", "..", "docs", "results.md")
     with open(summary_path, "w", encoding="utf-8") as f:
-        f.write(f"# Résultats du générateur d'échantillons\n")
+        f.write("# Résultats du générateur d'échantillons\n")
         f.write(f"\n- Authentiques: {len(authentic_samples)}\n")
         f.write(f"- Faux: {len(falsified_samples)}\n")
         f.write(f"- Emplacement: {SAMPLES_DIR}\n")
