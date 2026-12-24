@@ -4,10 +4,10 @@ Cette section répertorie les travaux existants sur les certificats académiques
 
 ## 1. Blockcerts (standard ouvert)
 
-- **Auteurs** : communauté open source Blockcerts (projet initié au MIT Media Lab)
+- **Auteurs** : communauté open source Blockcerts ; conception initiale issue de prototypes du MIT Media Lab et de Learning Machine (aujourd'hui Hyland Credentials)
 - **Année** : 2016 (lancement), standard maintenu depuis
 - **Titre** : Blockcerts: The Open Standard for Blockchain Credentials
-- **Lien ou DOI** : https://www.blockcerts.org/guide (guide officiel, consulté le 2026-12-24)
+- **Lien ou DOI** : https://www.blockcerts.org/guide et https://www.blockcerts.org/about.html (pages officielles, consultées le 2026-12-24)
 - **Approche** : standard ouvert et bibliothèques open source pour émettre et vérifier des titres officiels ancrés sur blockchain, y compris des diplômes académiques. Le guide met en avant un écosystème décentralisé centré sur le titulaire, l'usage de standards ouverts (identité auto-souveraine, portefeuille de certificats) et une compatibilité avec différentes blockchains.
 - **Résultats mesurés** : le guide consulté ne publie pas de métriques de performance ou de taux de succès vérifiables ; il décrit l'architecture, les bibliothèques et les applications du standard.
 - **Notes** : c'est l'une des références historiques du domaine. La comparaison directe avec DiplomaChain reste limitée : Blockcerts est une spécification et un ensemble d'outils, alors que DiplomaChain est un déploiement complet (contrat, backend, interface) évalué sur un réseau local.

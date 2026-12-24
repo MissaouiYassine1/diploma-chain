@@ -27,7 +27,7 @@ Le système se compose de cinq couches principales :
 - **Contrôle d'accès** : Uniquement l'émetteur peut émettre et révoquer (OpenZeppelin AccessControl)
 - **API REST FastAPI** : Endpoints `/hash`, `/verify`, `/diplomas/{id}`
 - **Interface Next.js** : Pages d'émission, vérification et révocation avec MetaMask
-- **Tests unitaires** : 8 tests frontend, 9 tests backend (API + hachage), tests agents avec LLM simulé (aucun appel réseau)
+- **Tests unitaires** : 8 tests frontend, 14 tests backend (API + hachage), 21 tests agents (LLM simulé sans réseau, banc d'essai et notebook)
 - **Agents LLM** : Attaquant (choix de scénario), défenseur (choix d'action) et contrôleur sélectionnable (`rules` ou `llm`), sans repli silencieux vers les règles
 - **Banc d'essai** : Mode `dry_run` par défaut et mode `--execute` limité à une cible locale (`127.0.0.1` / `localhost`)
 - **Notebook** : Sections hachage, règles de statut, API, performances, agents à règles et comparaison LLM vs règles, alimentées par des données versionnées dans `notebooks/data/`
@@ -175,7 +175,8 @@ Ces résultats sont à interpréter avec prudence :
 
 ### Limites
 
-- **Environnement local** : les mesures de performance (~0,48 s pour `/verify`, ~154 000 gas) sont obtenues sur un nœud Hardhat local ; les valeurs sur Sepolia ou un réseau public seraient différentes (latence, coût en gas réel).
+- **Environnement local** : les mesures de performance (~0,48 s pour `/verify`, ~154 000 gas) sont présentées pour un nœud Hardhat local ; les valeurs sur Sepolia ou un réseau public seraient différentes (latence, coût en gas réel).
+- **Origine des mesures de base** : les temps et le gas repris de `docs/results.md` n'ont pas été re-mesurés dans cet incrément ; le script `backend/scripts/bench.py` contient encore des valeurs simulées et ne constitue pas un banc d'essai réel.
 - **Un seul poste de travail** : toutes les mesures et la comparaison LLM proviennent d'une seule machine, ce qui limite leur généralisation.
 - **Petit échantillon** : 10 diplômes authentiques et 10 falsifiés pour la détection ; 5 runs par scénario et par variante pour la comparaison LLM.
 - **Modèle LLM local** : un seul modèle (`llama3.1:8b`) et un seul réglage (`temperature=0`). La reproductibilité observée (100 % par scénario sur 5 runs) ne garantit pas un comportement identique sur un autre matériel, une autre version du modèle ou avec une température non nulle.
