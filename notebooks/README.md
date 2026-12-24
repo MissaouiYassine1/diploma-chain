@@ -1,32 +1,48 @@
 # Notebook d'analyse de sécurité - DiplomaChain
 
+## Contenu des données versionnées
+
+Le dossier `notebooks/data/` contient les instantanés utilisés par le notebook :
+
+- `hashing.json` : vecteurs SHA-256 issus de `backend/app/hashing.py` ;
+- `verification_rules.json` : règles de statut et endpoints de l'API ;
+- `benchmark_results.json` : mesures de `docs/results.md` ;
+- `agents_rules.json` : décisions de référence des agents à règles ;
+- `llm_comparison.json` : sortie du banc d'essai `agents/benchmark/compare_llm.py`.
+
 ## Ordre d'exécution
 
-1. Installer les dépendances :
+1. Installer les dépendances figées :
    ```bash
    pip install -r agents/requirements-notebook.txt
    ```
-2. Placer les données versionnées dans `notebooks/data/` (fichiers CSV ou JSON).
-3. Générer le notebook :
+2. Générer le notebook à partir des données versionnées :
    ```bash
    python -m agents.reporting.build_notebook --execute
    ```
-4. Exécuter le notebook avec nbclient (optionnel) :
+3. Exécuter le notebook sans réseau ni Docker :
    ```bash
-   nbconvert --to notebook --execute notebooks/security_analysis.ipynb
+   python -m nbconvert --to notebook --execute --inplace notebooks/security_analysis.ipynb
    ```
 
 ## Installation
 
 Les dépendances principales sont :
+
 - **Python** 3.12 ou supérieur
-- **Jupyter** / **nbclient** pour l'exécution notebook
-- **Ollama** et **llama3.1:8b** pour les sections agents LLM
-- **Pandas** et **Matplotlib** pour les tableaux et graphiques
+- **nbformat**, **nbconvert** et **nbclient** pour la génération et l'exécution
+- **pandas** et **Matplotlib** pour les tableaux et graphiques
+
+Ollama n'est pas requis pour exécuter le notebook : la comparaison LLM est lue
+depuis l'instantané versionné. Pour régénérer cet instantané sur la machine
+locale :
+
+```bash
+python -m agents.benchmark.compare_llm --execute --runs 5 --model llama3.1:8b
+```
 
 ## Note importante
 
-Ce notebook est conçu pour être exécuté de manière reproductible en mode dry-run
-sans réseau, sans Docker et sans Ollama. Les sections qui lisent depuis
-`docs/` ou `notebooks/data/` utilisent des fichiers versionnés du dépôt.
-L'exécution avec `--execute` génère le notebook à partir de ces sources.
+Le notebook est conçu pour être exécuté de manière reproductible sans réseau,
+sans Docker et sans Ollama. Toutes les sections lisent des fichiers versionnés
+du dépôt (`notebooks/data/`) et non des services en ligne.

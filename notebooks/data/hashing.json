@@ -1,0 +1,21 @@
+{
+  "algorithm": "SHA-256",
+  "source": "backend/app/hashing.py",
+  "vectors": [
+    {
+      "label": "abc",
+      "input": "abc",
+      "expected_sha256": "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+    },
+    {
+      "label": "chaîne vide",
+      "input": "",
+      "expected_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "label": "abc modifié (1 octet)",
+      "input": "abd",
+      "expected_sha256": "a52d159f262b2c6ddb724a61840befc36eb30c88877a4030b65cbe86298449c9"
+    }
+  ]
+}
