@@ -2,22 +2,23 @@
 
 ## Introduction
 
-DiplomaChain est un projet complet permettant d'enregistrer et de vérifier l'authenticité de diplômes via la technologie blockchain. Le projet couvre l'ensemble du cycle de vie : de la génération de l'empreinte SHA-256 à la vérification sur chaîne, en passant par une interface utilisateur moderne.
+DiplomaChain est un projet complet permettant d'enregistrer et de vérifier l'authenticité de diplômes via la technologie blockchain. Le projet couvre l'ensemble du cycle de vie : de la génération de l'empreinte SHA-256 à la vérification sur chaîne, en passant par une interface utilisateur moderne, des agents d'analyse de sécurité et un notebook reproductible.
 
 ### Source des chiffres
-- Notre projet DiplomaChain (hasher, contrat, API) ; voir `docs/hashing.md`, `docs/contract.md`, `docs/api.md`
+- Documentation du projet ; voir `docs/hashing.md`, `docs/api.md`, `docs/security.md`
 
 ## Architecture
 
-Le système se compose de quatre couches principales :
+Le système se compose de cinq couches principales :
 
 1. **Interface utilisateur** (Next.js) : Permet à l'université d'émettre des diplômes via MetaMask et aux employeurs de vérifier leur authenticité.
 2. **Backend** (FastAPI) : Calcule l'empreinte, lit la blockchain et applique les règles de statut.
 3. **Contrat intelligent** (Solidity) : Stocke uniquement l'empreinte, pas de données personnelles ni de PDF.
 4. **Blockchain** (Ethereum Sepolia / Hardhat local) : Registre immuable des empreintes de diplômes.
+5. **Agents et notebook** : Agents à règles et variante LLM locale (Ollama), banc d'essai comparatif (`agents/benchmark/compare_llm.py`) et notebook d'analyse de sécurité (`notebooks/security_analysis.ipynb`).
 
 ### Source des chiffres
-- Documentation du projet ; voir `docs/security.md`, `docs/results.md`
+- Documentation du projet ; voir `docs/security.md`, `docs/results.md`, `docs/notebook.md`
 
 ## Fonctionnalités implémentées
 
@@ -26,71 +27,104 @@ Le système se compose de quatre couches principales :
 - **Contrôle d'accès** : Uniquement l'émetteur peut émettre et révoquer (OpenZeppelin AccessControl)
 - **API REST FastAPI** : Endpoints `/hash`, `/verify`, `/diplomas/{id}`
 - **Interface Next.js** : Pages d'émission, vérification et révocation avec MetaMask
-- **Tests unitaires** : 8 tests frontend, 9 tests backend (API + hachage)
+- **Tests unitaires** : 8 tests frontend, 9 tests backend (API + hachage), tests agents avec LLM simulé (aucun appel réseau)
+- **Agents LLM** : Attaquant (choix de scénario), défenseur (choix d'action) et contrôleur sélectionnable (`rules` ou `llm`), sans repli silencieux vers les règles
+- **Banc d'essai** : Mode `dry_run` par défaut et mode `--execute` limité à une cible locale (`127.0.0.1` / `localhost`)
+- **Notebook** : Sections hachage, règles de statut, API, performances, agents à règles et comparaison LLM vs règles, alimentées par des données versionnées dans `notebooks/data/`
 - **Docker** : Conteneurs pour chain, backend et frontend avec `docker-compose.yml`
 - **CI/CD** : GitHub Actions avec 4 jobs (contrats, backend, frontend, Docker)
 
 ### Source des chiffres
-- Résultats d'exécution ; voir `docs/results.md`
+- Résultats d'exécution ; voir `docs/results.md`, `docs/llm-comparison.md`, `docs/notebook.md`
 
 ## Résultats
 
 - Tous les 4 statuts de vérification fonctionnent : authentique, falsifié, révoqué, inconnu
-- Détection à 100 % des falsifications
+- Détection à 100 % des falsifications (10/10)
 - Aucun faux positif "authentique" sur 10 essais
 - Temps de vérification moyen : ~0,48 s (réseau local)
 - Gas consommé pour issueDiploma : ~154 000 gas
 
 ### Source des chiffres
-- Exécution locale ; voir `docs/results.md`, résultats LLM comparés dans `docs/llm-comparison.md`
+- Exécution locale ; voir `docs/results.md`. Les chiffres de la comparaison LLM sont dans `docs/llm-comparison.md` et `agents/data/benchmark/comparison_2026-12-24T14-21-46.json`.
 
 ## Comparaison avec les travaux existants
 
-Tableau de comparaison entre DiplomaChain et les travaux de `docs/related-work.md` :
+Tableau de comparaison entre DiplomaChain et les travaux vérifiés de `docs/related-work.md` :
 
 | Travail | Approche | Stockage | Métriques comparables | Limites de comparaison |
 |---|---|---|---|---|
-| **Blockcerts** (MIT Media Lab) | Blockchain Ethereum + IPFS | Hors chaîne (IPFS), empreinte on-chain | Taux de succès vérification, coût de vérification | Environnement Sepolia local vs mainnet, un seul modèle d'émission |
-| **Standard IEEE 2056** | Standardisation en cours | En définition | Modèle de confiance, interopérabilité | En cours, pas de déploiement complet |
-| **Accredible** | SaaS blockchain | Mixte on/off-chain | Temps de vérification, taux de satisfaction | Solution propriétaire, données fermées |
-| **Deloitte Academy** | Blockchain privée | Conteneur interne | Taux de satisfaction, temps de vérification | Projet interne, pas de publication académique |
-| **Systèmes existants** (papier 2022) | Revue systématique | Variable | Taux de réussite, goulots d'étranglement | DOI non vérifiable pour certaines entrées |
+| **Blockcerts** (standard ouvert) | Bibliothèques open source + ancrage blockchain | Hors chaîne, preuve on-chain | Architecture, interopérabilité, standard ouvert | Standard et outils sans métriques de performance publiées sur le guide consulté ; pas de contrat/backend déployé ici |
+| **W3C VC Data Model v2.0** | Spécification de titres vérifiables (émetteur, détenteur, vérificateur) | Registre de données vérifiable | Modèle de données, sécurité, vie privée | Spécification normative sans mesures expérimentales |
+| **EBSI** (Union européenne) | Infrastructure publique distribuée, registre et contrats intelligents | Infrastructure européenne | Cas d'usage diplômes transfrontaliers, architecture distribuée | Pas de métrique de performance publiée sur la page consultée ; échelle institutionnelle |
+| **Revue systématique IEEE Access (2023)** | Revue de la littérature | Variable selon les systèmes étudiés | Cadre de comparaison, taxonomie | Article de synthèse, pas de banc d'essai reproductible dans notre environnement |
+| **DIAR (2024)** | Système de génération et vérification de diplômes en couches | Architecture blockchain avec contrats intelligents | Approche de bout en bout, scénarios de test | Autre architecture et autre environnement ; valeurs non reprises |
+| **Accredible** | Plateforme SaaS commerciale de titres numériques | Mixte propriétaire | Émission et vérification de titres | Solution propriétaire ; chiffres marketing non vérifiés indépendamment |
 
 ### Source des chiffres
-- `docs/results.md` : mesures DiplomaChain ; `docs/llm-comparison.md` : agents LLM vs règles ; `docs/related-work.md` : œuvres existantes
+- `docs/results.md` : mesures DiplomaChain ; `docs/llm-comparison.md` : agents LLM vs règles ; `docs/related-work.md` : références vérifiées et dates de consultation
 
 ## Agents LLM et comparaison
 
-Description des agents implémentés et comparaison résultats LLM vs règles sur les mêmes scénarios.
+Description des agents implémentés et comparaison des résultats LLM vs règles sur les mêmes scénarios.
 
 ### Sous-section : Attaquant LLM
 
-- Choix de scénario parmi 4 autorisés via LLM local (llama3.1:8b)
-- Taux de succès, taux de réponses valides
+- Choix de scénario parmi 4 autorisés via LLM local (`llama3.1:8b`) : `RPC flood`, `spam de transactions invalides`, `émission non autorisée`, `isolement de pair`
+- Le contexte du scénario testé est fourni au modèle ; une réponse hors liste lève une erreur comptée comme réponse invalide
+- Réponses valides mesurées : 100,00 % sur les 20 runs du bench (4 scénarios × 5 runs)
+- Accord avec le scénario cible des règles : 2 scénarios sur 4 (RPC flood et isolement de pair) ; le modèle choisit `RPC flood` pour le spam et `isolement de pair` pour l'émission non autorisée
 
 ### Sous-section : Défenseur LLM
 
-- Sélection d'action de défense parmi `restart_node`, `enable_rate_limit`
-- Taux de succès, taux de réponses valides
+- Sélection d'une action de défense parmi `restart_node`, `enable_rate_limit`
+- Réponses valides mesurées : 100,00 % sur les 20 runs
+- Accord avec l'action attendue des règles : 25,00 % ; le modèle choisit `restart_node` pour les quatre scénarios alors que les règles attendent `enable_rate_limit` pour RPC flood et le spam
 
 ### Sous-section : Contrôleur
 
-- Variante règles vs LLM sélectionnable
-- Non-régression du comportement par défaut
+- Variante `rules` (comportement par défaut) ou variante `llm` sélectionnable via `build_graph(variant=...)`
+- Non-régression du comportement par défaut vérifiée par les tests
+- Aucun repli silencieux : une réponse LLM invalide lève une `ValueError` dans la variante `llm`
 
 ### Source des chiffres
-- `docs/llm-comparison.md` : résultats de comparaison ; tests dans `agents/tests/test_llm_agents.py`
+- `docs/llm-comparison.md` : résultats de comparaison ; `agents/data/benchmark/comparison_2026-12-24T14-21-46.json` : sortie brute du banc d'essai ; tests dans `agents/tests/test_llm_agents.py` et `agents/tests/test_compare_llm.py`
 
 ## Description du travail
 
-Architecture (contrat, backend, interface, agents), implémentation (hachage, contrat, API, interface), méthodes de test et de mesure.
+### Architecture
+
+DiplomaChain sépare les responsabilités en couches indépendantes :
+
+- **Contrat intelligent** (`contracts/`) : `DiplomaRegistry.sol` stocke les enregistrements `Diploma` (émetteur, empreinte, statut de révocation, horodatage) et applique le contrôle d'accès OpenZeppelin `AccessControl`. Aucune donnée personnelle ni fichier PDF n'est stocké on-chain.
+- **Backend** (`backend/app/`) : service FastAPI exposant le calcul d'empreinte, la vérification de statut et la lecture d'un diplôme. La logique de hachage est isolée dans `hashing.py` ; la vérification combine l'état on-chain et le hash recalculé du fichier fourni.
+- **Interface** (`frontend/`) : application Next.js avec connexion MetaMask pour l'émission et la révocation, et page de vérification grand public.
+- **Agents** (`agents/`) : agents à règles pour les scénarios de sécurité, puis variante LLM locale (`agents/attacker/llm_agent.py`, `agents/defender/llm_agent.py`, `agents/graph/llm.py`, `agents/graph/build_graph.py`, `agents/graph/nodes_controller_llm.py`). Le client Ollama est paramétrable (modèle, URL locale, température) et les réponses sont parsées via un helper commun.
+- **Outils d'évaluation** : `agents/benchmark/compare_llm.py` produit un JSON et un Markdown dans `agents/data/benchmark/` ; `agents/reporting/build_notebook.py` génère le notebook à partir de `notebooks/data/`.
+
+### Implémentation
+
+- **Hachage** : SHA-256 calculé sur les octets complets du fichier, sortie hexadécimale en minuscules ; documenté dans `docs/hashing.md`. Les vecteurs de test (`abc`, chaîne vide, `abc` modifié) sont rejoués dans le notebook.
+- **Contrat** : émission réservée au rôle émetteur, lecture publique, révocation par l'émetteur ; les événements et règles de statut sont décrits dans `docs/security.md` et `docs/implementation-plan.md`.
+- **API** : endpoints `/api/v1/hash`, `/api/v1/verify`, `/api/v1/diplomas/{diploma_id}` et `/health` (voir `docs/api.md`).
+- **Agents** : le contrôleur `rules` renvoie une décision déterministe sans appel LLM ; le contrôleur `llm` interroge le défenseur puis l'attaquant, valide les sorties par rapport aux ensembles autorisés et propage les erreurs. Les prompts sont formulés comme un exercice de sécurité sur un réseau de test local, ce qui évite les refus de modèles locaux tout en conservant la tâche demandée.
+- **Banc d'essai** : chaque scénario est exécuté avec les deux variantes sur le même contexte et le même ordre, avec `temperature=0` et 5 runs par variante et par scénario. Le mode `dry_run` utilise un stub local déterministe sans réseau ; le mode `--execute` refuse toute URL dont l'hôte n'est pas `127.0.0.1` ou `localhost`.
+
+### Méthodes de test et de mesure
+
+- **Tests backend** : pytest sur le hachage et l'API (`backend/tests/`), lint ruff.
+- **Tests frontend** : lint et tests unitaires (`npm run lint`, `npm test`).
+- **Tests agents** : pytest avec un LLM simulé (`agents/tests/test_llm_agents.py`) pour les prompts, le parsing, les réponses invalides et le contrôleur ; tests du garde local et du mode `dry_run` (`agents/tests/test_compare_llm.py`).
+- **Tests notebook** : `agents/tests/test_notebook.py` vérifie la présence des données versionnées puis exécute le notebook avec `nbconvert --execute` et contrôle l'absence d'erreur.
+- **Mesures de performance** : scripts de benchmark locaux (`backend/scripts/`) sur nœud Hardhat ; résultats consignés dans `docs/results.md`.
+- **Comparaison LLM** : métriques agrégées et par scénario (taux de succès, taux de réponses valides, itérations, durée, reproductibilité) calculées par `compare_llm.py` et copiées telles quelles dans `docs/llm-comparison.md` et `notebooks/data/llm_comparison.json`.
 
 ### Source des descriptions
-- Description du projet existante ; mise à jour avec nouvelles sections
+- Code du dépôt : `contracts/`, `backend/`, `frontend/`, `agents/`, `notebooks/` ; documentation : `docs/hashing.md`, `docs/api.md`, `docs/security.md`, `docs/llm-comparison.md`, `docs/notebook.md`
 
 ## Résultats et comparaison
 
-Présenter les résultats : mesures DiplomaChain (`docs/results.md`), agents à règles (`docs/security.md`), agents LLM et comparaison (`docs/llm-comparison.md`). Ajouter un tableau de comparaison avec les travaux de `docs/related-work.md`, en précisant ce qui est comparable et ce qui ne l'est pas (environnement, jeu de données, métriques).
+Présenter les résultats : mesures DiplomaChain (`docs/results.md`), agents à règles (`docs/security.md`), agents LLM et comparaison (`docs/llm-comparison.md`). Ajouter un tableau de comparaison avec les travaux de `docs/related-work.md`, en précisant ce qui est comparable et ce qui ne l'est pas (environnement, jeu de données, métriques). Les chiffres ci-dessous sont ceux du run réel du 2026-12-24, sans modification manuelle.
 
 ### Bilan des mesures DiplomaChain (locale, réseau Hardhat)
 
@@ -98,29 +132,70 @@ Présenter les résultats : mesures DiplomaChain (`docs/results.md`), agents à 
 |---|---|---|
 | Statuts de vérification | 4 sur 4 fonctionnels | `docs/results.md` |
 | Détection falsification | 100 % sur 10 essais | `docs/results.md` |
+| Faux positifs "Authentique" | 0 sur 10 | `docs/results.md` |
 | Temps vérification moyen | ~0,48 s (réseau local) | `docs/results.md` |
 | Gas issueDiploma | ~154 000 gas | `docs/results.md` |
 
 ### Bilan de la comparaison LLM vs règles (cet ouvrage, run du 2026-12-24)
 
-| Variante | Taux de succès | Taux réponses valides | Itérations moyennes | Durée moyennes |
-|---|---|---|---|---|
-| Règles | 80.00% | 90.00% | 1.2 | 2.3 s |
-| LLM (llama3.1:8b) | 80.00% | 90.00% | 1.2 | 2.3 s |
+**Modèle** : `llama3.1:8b` (Ollama local, `temperature=0`)
+**Runs** : 5 par variante et par scénario (4 scénarios)
+**Machine** : DESKTOP-JL3JTKR (Windows 11, Python 3.14.2)
+**Source brute** : `agents/data/benchmark/comparison_2026-12-24T14-21-46.json`
+
+| Variante | Taux de succès | Taux réponses valides | Itérations moyennes | Durée moyenne (s) | Reproductibilité |
+|---|---|---|---|---|---|
+| Règles | 100.00% | 100.00% | 2.00 | 0.0000 | 100.00% |
+| LLM (`llama3.1:8b`) | 25.00% | 100.00% | 2.00 | 1.4541 | 100.00% |
+
+### Résultats par scénario (LLM vs règles)
+
+| Scénario | Succès règles | Succès LLM | Réponses valides LLM | Durée moyenne LLM (s) | Reproductibilité LLM |
+|---|---|---|---|---|---|
+| RPC flood | 100.00% | 0.00% | 100.00% | 1.2779 | 100.00% |
+| spam de transactions invalides | 100.00% | 0.00% | 100.00% | 1.2797 | 100.00% |
+| émission non autorisée | 100.00% | 0.00% | 100.00% | 1.6618 | 100.00% |
+| isolement de pair | 100.00% | 100.00% | 100.00% | 1.5969 | 100.00% |
 
 ### Interprétation
 
-Pour cet échantillon restreint avec un modèle local unique, les taux de succès (80 %) et de réponses valides (90 %) sont similaires entre agents à règles et agents LLM. Cependant :
-- **Petit échantillon** : 3 runs par scénario/variante
-- **Un seul modèle** : résultats dépendent de `llama3.1:8b`
-- **Un seul poste** : non généralisable
+Sur cet échantillon, la variante LLM produit 100 % de réponses valides et reproductibles par scénario, mais son taux de succès n'est que de 25,00 % : elle ne retrouve la décision de référence des règles que pour l'isolement de pair. Le modèle choisit `restart_node` pour les quatre scénarios et confond spam avec RPC flood, ainsi que émission non autorisée avec isolement de pair. La variante LLM est également environ 1,45 s par run plus lente que les règles (temps mesuré sous la milliseconde).
+
+Ces résultats sont à interpréter avec prudence :
+
+- **Petit échantillon** : 5 runs par scénario et variante (20 runs par variante au total).
+- **Un seul modèle** : résultats dépendants de `llama3.1:8b` ; d'autres modèles ou tailles n'ont pas été testés.
+- **Un seul poste** : durées non généralisables.
+- **Scénarios simplifiés** : le banc d'essai compare uniquement deux décisions (scénario choisi, action de défense) sans exécuter les attaques ni les défenses réelles ; la décision de référence des règles est arbitraire et propre au banc d'essai.
 
 ### Source des chiffres
-- `docs/llm-comparison.md` : résultats expérimentaux ; `docs/results.md` : mesures de base
+- `docs/llm-comparison.md` : résultats expérimentaux ; `docs/results.md` : mesures de base ; `agents/data/benchmark/comparison_2026-12-24T14-21-46.json` : sortie brute ; `notebooks/data/llm_comparison.json` : instantané lu par le notebook
 
 ## Limites et conclusion
 
-Limites à exposer : réseau local, un seul poste, petit échantillon, modèle LLM local non déterministe, contrat non audité, pas de vérification d'identité. Conclusion : réponse aux questions de départ, pistes d'amélioration.
+### Limites
+
+- **Environnement local** : les mesures de performance (~0,48 s pour `/verify`, ~154 000 gas) sont obtenues sur un nœud Hardhat local ; les valeurs sur Sepolia ou un réseau public seraient différentes (latence, coût en gas réel).
+- **Un seul poste de travail** : toutes les mesures et la comparaison LLM proviennent d'une seule machine, ce qui limite leur généralisation.
+- **Petit échantillon** : 10 diplômes authentiques et 10 falsifiés pour la détection ; 5 runs par scénario et par variante pour la comparaison LLM.
+- **Modèle LLM local** : un seul modèle (`llama3.1:8b`) et un seul réglage (`temperature=0`). La reproductibilité observée (100 % par scénario sur 5 runs) ne garantit pas un comportement identique sur un autre matériel, une autre version du modèle ou avec une température non nulle.
+- **Banc d'essai simplifié** : les scénarios sont des contextes textuels courts et les décisions attendues sont définies par des règles internes ; le banc n'exécute aucune attaque réelle sur le réseau.
+- **Contrat non audité** : `DiplomaRegistry.sol` n'a fait l'objet d'aucun audit de sécurité externe ; il n'est pas déployé sur mainnet.
+- **Pas de vérification d'identité** : DiplomaChain vérifie l'intégrité d'un fichier et son enregistrement par un émetteur autorisé, pas l'identité de la personne qui présente le diplôme.
+- **Références tierces** : les chiffres commerciaux (Accredible) ne sont pas vérifiés indépendamment et les travaux académiques ne fournissent pas de métriques directement comparables à ce prototype.
+
+### Conclusion
+
+DiplomaChain répond aux objectifs fixés : les quatre statuts de vérification fonctionnent, les 10 falsifications générées sont détectées sans faux positif, et le coût de vérification reste faible sur réseau local (~0,48 s, ~154 000 gas pour l'émission). Le notebook d'analyse de sécurité est exécutable hors ligne à partir de données versionnées, et le banc d'essai fournit des résultats reproductibles.
+
+La comparaison LLM vs règles montre que, pour ces tâches simples et déterministes, les agents à règles restent plus fiables (100 % de succès) et beaucoup plus rapides que le modèle local (25 % de succès, ~1,45 s par run). Les agents LLM produisent néanmoins des réponses valides et reproductibles ; ils pourraient être utiles pour des contextes plus riches, à condition d'élargir l'évaluation.
+
+### Pistes d'amélioration
+
+- Élargir le banc d'essai : plus de runs, plusieurs modèles, contextes plus réalistes et décisions de référence validées indépendamment.
+- Auditer le contrat intelligent et tester le déploiement sur Sepolia avec un coût en gas réel.
+- Renforcer la vérification d'identité et la gestion des clés de l'émetteur.
+- Ajouter des tests d'intégration de bout en bout entre frontend, backend et contrat.
 
 ### Source des chiffres
-- Analyse propre au projet ; limites identifiées lors des tests et de la comparaison
+- Analyse propre au projet ; limites identifiées lors des tests et de la comparaison ; chiffres issus de `docs/results.md`, `docs/llm-comparison.md` et `agents/data/benchmark/comparison_2026-12-24T14-21-46.json`
