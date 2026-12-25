@@ -8,9 +8,9 @@ from langchain_ollama import ChatOllama
 
 from agents.graph.llm import get_llm, response_text
 
-Action = Literal["restart_node", "enable_rate_limit"]
+Action = Literal["restart_node", "enable_rate_limit", "confirm_access_control"]
 
-ACTIONS_DEFENSE: tuple[Action, ...] = ("restart_node", "enable_rate_limit")
+ACTIONS_DEFENSE: tuple[Action, ...] = ("restart_node", "enable_rate_limit", "confirm_access_control")
 
 
 def choisir_action(alertes: str, llm: ChatOllama | None = None) -> Action:

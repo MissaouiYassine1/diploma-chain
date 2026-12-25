@@ -52,6 +52,13 @@ def scenario_end(
     return state
 
 
+# Limite déclarée dans le rapport : la limitation de débit est simulée, pas appliquée.
+RATE_LIMIT_LIMITATION = (
+    "Besu n'expose pas de limitation de débit native : en dry_run la règle est seulement "
+    "enregistrée (simulation) ; le mode réel n'est pas implémenté (il faudrait un proxy RPC)."
+)
+
+
 def enable_rate_limit(
     node_url: str,
     dry_run: bool = True,
@@ -59,15 +66,23 @@ def enable_rate_limit(
 ) -> dict[str, Any]:
     """Limiter le débit des requêtes RPC vers un nœud.
 
-    Limite connue : Besu n'expose pas de limitation de débit native. En dry_run, la règle est
-    seulement enregistrée. En mode réel, l'action n'est pas implémentée (proxy à ajouter).
+    Limite connue (voir RATE_LIMIT_LIMITATION) : en dry_run, la règle est seulement enregistrée
+    et l'effet n'est pas mesuré. En mode réel, l'action n'est pas implémentée et échoue.
     """
     state = state if state is not None else scenario_start()
     if dry_run:
         _rate_limit_rules[node_url] = time.time()
-        return scenario_end(state, "rate_limit_enabled", True, details={"node": node_url, "mode": "dry_run"})
+        return scenario_end(
+            state,
+            "rate_limit_enabled",
+            True,
+            details={"node": node_url, "mode": "dry_run", "limitation": RATE_LIMIT_LIMITATION},
+        )
     return scenario_end(
-        state, "rate_limit_enabled", False, details={"node": node_url, "error": "real_mode_not_implemented"}
+        state,
+        "rate_limit_enabled",
+        False,
+        details={"node": node_url, "error": "real_mode_not_implemented", "limitation": RATE_LIMIT_LIMITATION},
     )
 
 
@@ -117,7 +132,10 @@ ActionDefense = str
 RESTART_NODE = "restart_node"
 ENABLE_RATE_LIMIT = "enable_rate_limit"
 
+CONFIRM_ACCESS_CONTROL = "confirm_access_control"
+
 AUTHORIZED_ACTIONS = [
     RESTART_NODE,
     ENABLE_RATE_LIMIT,
+    CONFIRM_ACCESS_CONTROL,
 ]
