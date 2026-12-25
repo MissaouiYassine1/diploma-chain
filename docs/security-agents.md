@@ -63,8 +63,13 @@ Les scénarios couvrent les catégories suivantes d'attaques applicatives :
 - **Tests en mode dry_run par défaut** : par défaut, les primitives d'attaque et
   de défense ne réalisent pas d'appels réseau réels. Le drapeau `--execute` doit
   être utilisé pour lever les dry_run.
-- **`enable_rate_limit`** n'est pas implémenté en mode réel : Besu n'a pas de limitation
-  de débit native.
+- **Limitation de débit simulée** : `enable_rate_limit` n'est pas implémenté en mode réel
+  (Besu n'a pas de limitation de débit native). En dry_run, la règle est seulement enregistrée
+  et son effet n'est pas mesuré. Cette limite est inscrite dans chaque événement de défense
+  (champ `limitation` de `actions.RATE_LIMIT_LIMITATION`).
+- **Variante LLM branchée dans le graphe** : `build_agent_graph("llm")` remplace l'attaquant et
+  le défenseur à règles par des nœuds LLM (`agents/graph/nodes_llm.py`) qui agissent sur le système
+  avec les mêmes primitives. Le contrôleur reste à règles sauf `AGENTS_USE_LLM=1`.
 
 ## Liens utiles
 
