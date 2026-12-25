@@ -20,6 +20,7 @@ from typing import Any
 
 from agents.common.config import assert_local_only, data_dir, node_urls
 from agents.common.logging_utils import clear_events, events_path, read_events
+from agents.graph.build_graph import Variant
 
 
 class Orchestrator:
@@ -29,20 +30,24 @@ class Orchestrator:
         execute: bool = False,
         urls: list[str] | None = None,
         run_id: str | None = None,
+        variant: Variant = "rules",
+        llm: Any | None = None,
     ) -> None:
         self.max_iterations = max_iterations
         self.execute = execute
         self.urls = urls or node_urls()
         self.run_id = run_id or datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ") + "-" + uuid.uuid4().hex[:6]
+        self.variant = variant
+        self.llm = llm
 
     def run(self) -> dict[str, Any]:
         """Exécuter le graphe jusqu'à END et renvoyer le résumé du run."""
         if self.execute:
             assert_local_only(self.urls)
 
-        from agents.graph.build_graph import build_graph  # import tardif : LangGraph chargé seulement ici
+        from agents.graph.build_graph import build_agent_graph  # import tardif : LangGraph chargé seulement ici
 
-        graph = build_graph()
+        graph = build_agent_graph(self.variant, llm=self.llm)
         clear_events()
         started = time.time()
         initial_state = {
@@ -76,6 +81,7 @@ class Orchestrator:
         events = read_events(events_path())
         return {
             "run_id": self.run_id,
+            "variant": self.variant,
             "mode": "execute" if self.execute else "dry_run",
             "targets": self.urls,
             "max_iterations": self.max_iterations,
@@ -114,9 +120,17 @@ def main() -> None:
     )
     parser.add_argument("--urls", default=None, help="URLs RPC séparées par des virgules (sinon AGENTS_NODE_URLS)")
     parser.add_argument("--run-id", default=None, help="identifiant du run (sinon horodaté)")
+    parser.add_argument(
+        "--variant",
+        choices=["rules", "llm"],
+        default="rules",
+        help="acteurs du graphe : règles (défaut) ou attaquant et défenseur LLM (Ollama local)",
+    )
     args = parser.parse_args()
     urls = [u.strip() for u in args.urls.split(",")] if args.urls else None
-    summary = Orchestrator(args.max_iterations, args.execute, urls, args.run_id).run()
+    summary = Orchestrator(
+        args.max_iterations, args.execute, urls, args.run_id, variant=args.variant
+    ).run()
     print(json.dumps(summary, indent=2, ensure_ascii=False))
 
 

@@ -4,8 +4,12 @@
                         -> defender   -> controller
                         -> END
 
-Le paramètre optionnel ``variant`` permet aussi de sélectionner la configuration
-LLM/règles utilisée par le banc de comparaison (``agents/benchmark/compare_llm.py``).
+Deux variantes d'acteurs sont branchées dans ce même graphe :
+- ``rules`` : attaquant et défenseur à règles (comportement par défaut) ;
+- ``llm``   : attaquant et défenseur pilotés par un LLM (nodes_llm.py), qui agissent sur le
+  système avec les mêmes primitives que les règles.
+
+Le contrôleur reste à règles, sauf si AGENTS_USE_LLM=1 (voir nodes_controller.py).
 """
 
 from __future__ import annotations
@@ -17,47 +21,34 @@ from langgraph.checkpoint.memory import MemorySaver
 from langgraph.graph import END, START, StateGraph
 
 from agents.attacker.agent import attacker_node
-from agents.attacker.llm_agent import demander_scenario
 from agents.defender.agent import defender_node
-from agents.defender.llm_agent import choisir_action
 from agents.graph.llm import get_llm
 from agents.graph.nodes_controller import controller_node, route_after_controller
+from agents.graph.nodes_llm import make_llm_attacker_node, make_llm_defender_node
 from agents.graph.state import GraphState
 
 Variant = Literal["rules", "llm"]
 
 
-def build_graph(variant: Variant | None = None) -> Any:
-    """Compiler le graphe LangGraph, ou renvoyer une configuration de variante.
+def build_agent_graph(actors: Variant = "rules", llm: Any | None = None) -> Any:
+    """Compiler le graphe LangGraph avec les acteurs de la variante demandée.
 
-    Sans argument, le comportement historique est conservé : le graphe LangGraph
-    compilé est renvoyé. Avec ``variant="rules"`` ou ``"llm"``, un dictionnaire de
-    configuration décrit la variante demandée.
+    ``llm`` n'est utilisé que pour la variante ``llm`` ; s'il est absent, un client Ollama est créé.
     """
-    if variant is not None:
-        if variant not in ("rules", "llm"):
-            raise ValueError(f"Variante invalide : {variant}. Utilisez 'rules' ou 'llm'.")
-        if variant == "rules":
-            return {
-                "variant": "rules",
-                "attacker": "rule_based",
-                "defender": "rule_based",
-                "controller": "rule_based",
-            }
-        llm = get_llm(temperature=0.0)
-        return {
-            "variant": "llm",
-            "attacker": "llm_driven",
-            "defender": "llm_driven",
-            "controller": "llm_driven",
-            "llm": llm,
-        }
+    if actors not in ("rules", "llm"):
+        raise ValueError(f"Variante invalide : {actors}. Utilisez 'rules' ou 'llm'.")
 
-    # Compiler le graphe. Le MemorySaver garde l'état entre les passages d'un même thread.
+    attacker: Any = attacker_node
+    defender: Any = defender_node
+    if actors == "llm":
+        client = llm or get_llm(temperature=0.0)
+        attacker = make_llm_attacker_node(client)
+        defender = make_llm_defender_node(client)
+
     graph = StateGraph(GraphState)
     graph.add_node("controller", controller_node)
-    graph.add_node("attacker", attacker_node)
-    graph.add_node("defender", defender_node)
+    graph.add_node("attacker", attacker)
+    graph.add_node("defender", defender)
 
     graph.add_edge(START, "controller")
     graph.add_conditional_edges(
@@ -68,7 +59,38 @@ def build_graph(variant: Variant | None = None) -> Any:
     graph.add_edge("attacker", "controller")
     graph.add_edge("defender", "controller")
 
+    # Le MemorySaver garde l'état entre les passages d'un même thread.
     return graph.compile(checkpointer=MemorySaver())
+
+
+def build_graph(variant: Variant | None = None) -> Any:
+    """Compiler le graphe par défaut, ou décrire une variante.
+
+    Sans argument, renvoie le graphe LangGraph compilé (variante ``rules``).
+    Avec ``variant``, renvoie un dictionnaire : la description de la variante et le graphe
+    compilé correspondant sous la clé ``graph``.
+    """
+    if variant is None:
+        return build_agent_graph("rules")
+    if variant not in ("rules", "llm"):
+        raise ValueError(f"Variante invalide : {variant}. Utilisez 'rules' ou 'llm'.")
+    if variant == "rules":
+        return {
+            "variant": "rules",
+            "attacker": "rule_based",
+            "defender": "rule_based",
+            "controller": "rule_based",
+            "graph": build_agent_graph("rules"),
+        }
+    llm = get_llm(temperature=0.0)
+    return {
+        "variant": "llm",
+        "attacker": "llm_driven",
+        "defender": "llm_driven",
+        "controller": "llm_driven",
+        "llm": llm,
+        "graph": build_agent_graph("llm", llm=llm),
+    }
 
 
 def get_controller_action(
@@ -78,6 +100,9 @@ def get_controller_action(
     llm: Any | None = None,
 ) -> dict:
     """Get the next action based on the controller variant."""
+    from agents.attacker.llm_agent import demander_scenario
+    from agents.defender.llm_agent import choisir_action
+
     if variant == "rules":
         return {
             "actor": "defender",
