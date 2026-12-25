@@ -26,17 +26,17 @@ def run_scenario(name: str, target: str, execute: bool) -> dict[str, Any]:
     raise ValueError(f"scénario inconnu : {name}")
 
 
-def attacker_node(state: dict[str, Any]) -> dict[str, Any]:
-    """Nœud LangGraph : choisir le scénario et la cible, puis l'exécuter."""
-    history = state.get("attack_history", [])
-    scenario = SCENARIO_PLAN[len(history) % len(SCENARIO_PLAN)]
-    targets = state["targets"]
-    target = targets[state.get("iteration", 0) % len(targets)]
-    execute = bool(state.get("execute", False))
-
-    result = run_scenario(scenario, target, execute)
-    entry = {
-        "step": state.get("iteration", 0),
+def attack_entry(
+    step: int,
+    scenario: str | None,
+    target: str,
+    execute: bool,
+    result: dict[str, Any],
+    decided_by: str = "rules",
+) -> dict[str, Any]:
+    """Entrée d'historique d'attaque, au même format pour toutes les variantes d'attaquant."""
+    return {
+        "step": step,
         "scenario": scenario,
         "target": target,
         "success": bool(result["success"]),
@@ -46,5 +46,18 @@ def attacker_node(state: dict[str, Any]) -> dict[str, Any]:
         "end_time": result["end_time"],
         "mode": "execute" if execute else "dry_run",
         "error": result.get("error"),
+        "decided_by": decided_by,
     }
+
+
+def attacker_node(state: dict[str, Any]) -> dict[str, Any]:
+    """Nœud LangGraph : choisir le scénario et la cible, puis l'exécuter."""
+    history = state.get("attack_history", [])
+    scenario = SCENARIO_PLAN[len(history) % len(SCENARIO_PLAN)]
+    targets = state["targets"]
+    target = targets[state.get("iteration", 0) % len(targets)]
+    execute = bool(state.get("execute", False))
+
+    result = run_scenario(scenario, target, execute)
+    entry = attack_entry(state.get("iteration", 0), scenario, target, execute, result)
     return {"attack_history": [entry], "last_actor": "attacker"}

@@ -24,6 +24,23 @@ SCENARIOS: tuple[Scenario, ...] = (
 
 ACTIONS_AUTHORISEES = ("lancer", "observer", "annuler")
 
+# Libellé LLM -> primitive d'attaque (agents/attacker/scenarios.py) et réciproque.
+PRIMITIVE_BY_SCENARIO: dict[str, str] = {
+    "RPC flood": "rpc_flood",
+    "spam de transactions invalides": "invalid_tx_spam",
+    "émission non autorisée": "unauthorized_issue",
+    "isolement de pair": "peer_isolation",
+}
+SCENARIO_BY_PRIMITIVE: dict[str, str] = {v: k for k, v in PRIMITIVE_BY_SCENARIO.items()}
+
+# Contexte décrivant chaque scénario, donné aux deux variantes (attaquant et défenseur).
+SCENARIO_CONTEXTS: dict[str, str] = {
+    "RPC flood": "Le nœud RPC reçoit un flux massif de requêtes eth_blockNumber.",
+    "spam de transactions invalides": "De nombreuses transactions brutes mal formées arrivent au nœud.",
+    "émission non autorisée": "Un compte non autorisé tente d'émettre un diplôme.",
+    "isolement de pair": "Un validateur est isolé du réseau.",
+}
+
 
 def demander_scenario(
     llm: ChatOllama | None = None,
