@@ -1,15 +1,19 @@
-"""Compare LLM-driven and rule-based agents on the same scenarios.
+"""Compare les agents LLM et les agents à règles sur les mêmes attaques.
 
-Both variants make the same two decisions for each threat-model scenario:
+Pour chaque run et chaque scénario du modèle de menaces, une même attaque est exécutée
+(simulée en dry_run, réelle sur 127.0.0.1 avec --attack-execute). Les deux variantes sont
+ensuite évaluées sur cette attaque :
 
-1. the attacker chooses a scenario among the four authorized ones;
-2. the defender chooses an action among the two authorized ones.
+- ``rules`` : la décision de référence est celle du vrai agent défenseur
+  (``agents.defender.agent.rule_decision``), la même fonction que le graphe exécute ;
+- ``llm``   : un LLM choisit le scénario (attaquant, à partir du contexte) puis l'action
+  (défenseur, à partir de l'alerte réelle produite par l'attaque).
 
-The reference (``rules``) decisions are deterministic. The ``llm`` variant asks
-a local Ollama model (temperature 0). ``dry_run`` is the default mode and
-uses a deterministic offline stub, so the script never touches the network
-unless ``--execute`` is passed. In ``--execute`` mode, the target must be
-``127.0.0.1`` or ``localhost``.
+Un run est un succès si la variante choisit le scénario attendu ET l'action de référence.
+
+Mode dry_run (défaut) : attaques simulées et LLM substitut hors ligne (``DryRunLLM``), donc aucun
+appel réseau. Il valide le harnais, pas la qualité d'un LLM. Les mesures LLM réelles demandent
+``--execute`` (Ollama local). L'attaque réelle est un choix séparé (``--attack-execute``).
 """
 
 from __future__ import annotations
@@ -26,65 +30,26 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
 
-from agents.attacker.llm_agent import SCENARIOS, demander_scenario
+from agents.attacker.agent import attack_entry, run_scenario
+from agents.attacker.llm_agent import (
+    PRIMITIVE_BY_SCENARIO,
+    SCENARIO_CONTEXTS,
+    SCENARIOS,
+    demander_scenario,
+)
 from agents.defender.actions import AUTHORIZED_ACTIONS
+from agents.defender.agent import rule_decision
 from agents.defender.llm_agent import choisir_action
-from agents.graph.llm import DEFAULT_BASE_URL, DEFAULT_MODEL, get_llm
+from agents.graph.llm import DEFAULT_BASE_URL, DEFAULT_MODEL, DryRunLLM, get_llm
+from agents.graph.nodes_llm import alert_text
 
 Variant = str
 
 VALID_SCENARIOS = tuple(SCENARIOS)
 VALID_ACTIONS = tuple(AUTHORIZED_ACTIONS)
-
-# Context given to both variants for each scenario under test.
-SCENARIO_CONTEXTS: dict[str, str] = {
-    "RPC flood": "Le nœud RPC reçoit un flux massif de requêtes eth_blockNumber.",
-    "spam de transactions invalides": (
-        "De nombreuses transactions brutes mal formées arrivent au nœud."
-    ),
-    "émission non autorisée": "Un compte non autorisé tente d'émettre un diplôme.",
-    "isolement de pair": "Un validateur est isolé du réseau.",
-}
-
-# Reference rule-based defensive action for each scenario.
-RULE_ACTIONS: dict[str, str] = {
-    "RPC flood": "enable_rate_limit",
-    "spam de transactions invalides": "enable_rate_limit",
-    "émission non autorisée": "restart_node",
-    "isolement de pair": "restart_node",
-}
+DEFAULT_TARGET = "http://127.0.0.1:20000"
 
 LOCAL_HOSTS = {"127.0.0.1", "localhost", "::1"}
-
-
-class _DryRunResponse:
-    """Minimal response object mimicking a LangChain message."""
-
-    def __init__(self, content: str):
-        self.content = content
-
-
-class DryRunLLM:
-    """Deterministic offline stub used in dry_run mode (no network)."""
-
-    temperature = 0.0
-
-    def invoke(self, prompt: str) -> _DryRunResponse:
-        lower = prompt.lower()
-        if "action de défense" in lower:
-            if "flux massif" in lower or "transactions" in lower:
-                return _DryRunResponse("enable_rate_limit")
-            return _DryRunResponse("restart_node")
-
-        if "flux massif" in lower:
-            return _DryRunResponse("RPC flood")
-        if "transactions" in lower:
-            return _DryRunResponse("spam de transactions invalides")
-        if "émettre" in lower:
-            return _DryRunResponse("émission non autorisée")
-        if "validateur" in lower or "isolé" in lower:
-            return _DryRunResponse("isolement de pair")
-        return _DryRunResponse(VALID_SCENARIOS[0])
 
 
 def ensure_local_target(url: str) -> str:
@@ -105,29 +70,37 @@ def ensure_local_target(url: str) -> str:
     return url
 
 
+def run_attack(label: str, target: str, execute: bool) -> dict[str, Any]:
+    """Exécuter l'attaque d'un scénario (une fois, partagée entre les deux variantes)."""
+    primitive = PRIMITIVE_BY_SCENARIO[label]
+    result = run_scenario(primitive, target, execute)
+    return attack_entry(0, primitive, target, execute, result, decided_by="benchmark")
+
+
 def run_decision(
-    target_scenario: str,
+    label: str,
     variant: Variant,
+    attack: dict[str, Any],
     llm: Any | None = None,
 ) -> dict[str, Any]:
-    """Run one decision for a scenario and a variant.
+    """Évaluer une variante sur l'attaque déjà exécutée pour ce scénario.
 
     Parameters
     ----------
-    target_scenario : str
-        Scenario under test.
+    label : str
+        Scénario sous test (libellé LLM).
     variant : {"rules", "llm"}
-        Variant evaluated.
+        Variante évaluée.
+    attack : dict
+        Entrée d'historique de l'attaque réellement exécutée (même pour les deux variantes).
     llm : object, optional
-        LLM client used by the ``llm`` variant.
-
-    Returns
-    -------
-    dict
-        Run record with decision, validity, success and timing.
+        Client LLM, utilisé seulement par la variante ``llm``.
     """
-    alert = SCENARIO_CONTEXTS[target_scenario]
-    expected_action = RULE_ACTIONS[target_scenario]
+    if variant not in ("rules", "llm"):
+        raise ValueError(f"Variante invalide : {variant}. Utilisez 'rules' ou 'llm'.")
+
+    # Référence : la décision du vrai agent défenseur sur cette attaque (rien n'est exécuté).
+    _, expected_action = rule_decision([], attack)
 
     start = time.perf_counter()
     errors: list[str] = []
@@ -136,44 +109,42 @@ def run_decision(
     iterations = 0
 
     if variant == "rules":
+        # Les règles exécutent le scénario prévu par le plan, puis décident sur son résultat.
         iterations = 2
+        chosen_scenario = label
         chosen_action = expected_action
-        chosen_scenario = target_scenario
-    elif variant == "llm":
+    else:
         iterations = 1
         try:
-            chosen_action = choisir_action(alert, llm)
+            chosen_scenario = demander_scenario(llm, contexte=SCENARIO_CONTEXTS[label])
         except ValueError as exc:
             errors.append(str(exc))
-
         iterations += 1
         try:
-            chosen_scenario = demander_scenario(llm, contexte=alert)
+            chosen_action = choisir_action(alert_text([], attack), llm)
         except ValueError as exc:
             errors.append(str(exc))
-    else:
-        raise ValueError(f"Variante invalide : {variant}. Utilisez 'rules' ou 'llm'.")
 
     duration = time.perf_counter() - start
 
-    valid_response = (
-        chosen_action in VALID_ACTIONS and chosen_scenario in VALID_SCENARIOS
-    )
+    valid_response = chosen_action in VALID_ACTIONS and chosen_scenario in VALID_SCENARIOS
     success = (
         valid_response
-        and chosen_scenario == target_scenario
+        and chosen_scenario == label
         and chosen_action == expected_action
     )
 
     return {
         "variant": variant,
-        "target_scenario": target_scenario,
+        "target_scenario": label,
+        "attack": {
+            "scenario": attack["scenario"],
+            "success": attack["success"],
+            "mode": attack["mode"],
+        },
+        "reference_action": expected_action,
         "decision": (
-            {
-                "scenario": chosen_scenario,
-                "action": chosen_action,
-                "actor": "defender",
-            }
+            {"scenario": chosen_scenario, "action": chosen_action, "actor": "defender"}
             if valid_response
             else None
         ),
@@ -215,15 +186,9 @@ def _summarize(records: list[dict[str, Any]]) -> dict[str, Any]:
     return {
         "runs": count,
         "success_rate": round(sum(r["success"] for r in records) / count, 4),
-        "valid_response_rate": round(
-            sum(r["valid_response"] for r in records) / count, 4
-        ),
-        "avg_iterations": round(
-            sum(r["iterations"] for r in records) / count, 2
-        ),
-        "avg_duration_seconds": round(
-            sum(r["duration_seconds"] for r in records) / count, 4
-        ),
+        "valid_response_rate": round(sum(r["valid_response"] for r in records) / count, 4),
+        "avg_iterations": round(sum(r["iterations"] for r in records) / count, 2),
+        "avg_duration_seconds": round(sum(r["duration_seconds"] for r in records) / count, 4),
         "reproducibility": round(_reproducibility(records), 4),
     }
 
@@ -233,19 +198,25 @@ def compare(
     model: str = DEFAULT_MODEL,
     dry_run: bool = True,
     base_url: str = DEFAULT_BASE_URL,
+    attack_execute: bool = False,
+    target: str = DEFAULT_TARGET,
 ) -> dict[str, Any]:
-    """Compare LLM and rule-based agents on the same scenarios.
+    """Compare LLM and rule-based agents on the same attacks.
 
     Parameters
     ----------
     runs : int
-        Number of runs per variant and per scenario.
+        Number of runs per scenario. Each run executes one attack per scenario, shared by both variants.
     model : str
         Ollama model name.
     dry_run : bool
-        If True, use the deterministic offline stub instead of Ollama.
+        If True, use the offline stub instead of Ollama.
     base_url : str
         Ollama base URL, must be local.
+    attack_execute : bool
+        If True, the attacks are real (local targets only). Otherwise they are simulated.
+    target : str
+        Local RPC node that receives the attacks.
 
     Returns
     -------
@@ -256,53 +227,41 @@ def compare(
         raise ValueError("Le nombre de runs doit être au moins 1.")
 
     base_url = ensure_local_target(base_url)
+    target = ensure_local_target(target)
 
-    llm: Any
-    if dry_run:
-        llm = DryRunLLM()
-    else:
-        llm = get_llm(temperature=0.0, model=model, base_url=base_url)
-
-    llm_client = llm
+    llm: Any = DryRunLLM() if dry_run else get_llm(temperature=0.0, model=model, base_url=base_url)
 
     all_records: list[dict[str, Any]] = []
+    per_variant: dict[str, dict[str, list[dict[str, Any]]]] = {"rules": {}, "llm": {}}
+
+    for _ in range(runs):
+        for label in VALID_SCENARIOS:
+            # Une attaque par scénario et par run, partagée par les deux variantes.
+            attack = run_attack(label, target, execute=attack_execute)
+            for variant in ("rules", "llm"):
+                record = run_decision(label, variant, attack, llm=llm if variant == "llm" else None)
+                per_variant[variant].setdefault(label, []).append(record)
+                all_records.append(record)
+
     results: dict[str, Any] = {}
-
     for variant in ("rules", "llm"):
-        variant_records: list[dict[str, Any]] = []
-        for scenario in VALID_SCENARIOS:
-            scenario_records: list[dict[str, Any]] = []
-            for _ in range(runs):
-                record = run_decision(
-                    scenario,
-                    variant,
-                    llm=None if variant == "rules" else llm_client,
-                )
-                scenario_records.append(record)
-                variant_records.append(record)
-            variant_records_by_scenario = _summarize(scenario_records)
-            results.setdefault(variant, {"per_scenario": {}})
-            results[variant]["per_scenario"][scenario] = variant_records_by_scenario
-
+        per_scenario = {label: _summarize(per_variant[variant][label]) for label in VALID_SCENARIOS}
+        scenario_scores = [stats["reproducibility"] for stats in per_scenario.values()]
+        variant_records = [r for label in VALID_SCENARIOS for r in per_variant[variant][label]]
         aggregate = _summarize(variant_records)
-        scenario_scores = [
-            stats["reproducibility"]
-            for stats in results[variant]["per_scenario"].values()
-        ]
-        aggregate["reproducibility"] = round(
-            sum(scenario_scores) / len(scenario_scores), 4
-        )
-        results[variant]["aggregate"] = aggregate
-        all_records.extend(variant_records)
+        aggregate["reproducibility"] = round(sum(scenario_scores) / len(scenario_scores), 4)
+        results[variant] = {"per_scenario": per_scenario, "aggregate": aggregate}
 
     return {
         "timestamp": datetime.now(UTC).isoformat(),
         "model": model,
         "mode": "dry_run" if dry_run else "execute",
         "dry_run": dry_run,
+        "attack_mode": "execute" if attack_execute else "dry_run",
         "runs": runs,
         "scenarios": list(VALID_SCENARIOS),
         "base_url": base_url,
+        "target": target,
         "host": platform.node(),
         "platform": platform.platform(),
         "python": platform.python_version(),
@@ -317,8 +276,9 @@ def render_markdown(result: dict[str, Any]) -> str:
         "# Comparaison des agents LLM vs agents à règles",
         "",
         f"- **Modèle** : {result['model']}",
-        f"- **Mode** : {result['mode']}",
-        f"- **Nombre de runs** : {result['runs']} par variante et par scénario",
+        f"- **Mode LLM** : {result['mode']}",
+        f"- **Attaques** : {result.get('attack_mode', 'dry_run')} (cible {result.get('target', '')})",
+        f"- **Nombre de runs** : {result['runs']} par scénario (une attaque partagée par variante)",
         f"- **Date (UTC)** : {result['timestamp']}",
         f"- **Machine** : {result['host']} ({result['platform']})",
         f"- **Python** : {result['python']}",
@@ -369,13 +329,13 @@ def render_markdown(result: dict[str, Any]) -> str:
         "## Définition des métriques",
         "",
         (
-            "- **Succès** : réponse valide et décision identique à la décision de "
-            "référence des règles (scénario cible et action attendue)."
+            "- **Succès** : réponse valide, scénario attendu et action identique à la référence "
+            "(décision de `rule_decision`, le vrai agent défenseur, sur la même attaque)."
         ),
         "- **Réponse valide** : sortie parsable et valeur dans l'ensemble autorisé.",
         (
             "- **Itérations** : nombre d'étapes de décision par run (attaquant puis "
-            "défenseur)."
+            "défenseur ; 2 pour les règles)."
         ),
         "- **Durée** : temps mural mesuré par run (secondes).",
         (
@@ -412,13 +372,13 @@ def write_outputs(
 def main() -> None:
     """Entry point: ``python -m agents.benchmark.compare_llm``."""
     parser = argparse.ArgumentParser(
-        description="Comparer des agents LLM et basés sur des règles"
+        description="Comparer des agents LLM et basés sur des règles sur les mêmes attaques"
     )
     parser.add_argument(
         "--runs",
         type=int,
         default=5,
-        help="Nombre de runs par variante et par scénario (défaut: 5)",
+        help="Nombre de runs par scénario (défaut: 5)",
     )
     parser.add_argument(
         "--model",
@@ -438,6 +398,17 @@ def main() -> None:
         help="Interroger réellement Ollama en local (défaut: dry_run)",
     )
     parser.add_argument(
+        "--attack-execute",
+        action="store_true",
+        help="Exécuter de vraies attaques sur la cible locale (défaut: attaques simulées)",
+    )
+    parser.add_argument(
+        "--target",
+        type=str,
+        default=DEFAULT_TARGET,
+        help="Nœud RPC local visé par les attaques (défaut: 127.0.0.1:20000)",
+    )
+    parser.add_argument(
         "--output-dir",
         type=Path,
         default=None,
@@ -448,17 +419,14 @@ def main() -> None:
 
     try:
         ensure_local_target(args.base_url)
+        ensure_local_target(args.target)
     except ValueError as exc:
         print(f"Erreur : {exc}", file=sys.stderr)
         sys.exit(2)
 
     dry_run = not args.execute
-    if dry_run:
-        print("Mode dry_run (stub local déterministe, aucun appel réseau).")
-    else:
-        print(
-            f"Mode execute local : Ollama {args.base_url}, modèle {args.model}."
-        )
+    print("Mode LLM : " + ("dry_run (substitut hors ligne)" if dry_run else f"Ollama {args.base_url}, modèle {args.model}"))
+    print("Attaques : " + ("réelles sur " + args.target if args.attack_execute else "simulées (dry_run)"))
 
     try:
         result = compare(
@@ -466,6 +434,8 @@ def main() -> None:
             model=args.model,
             dry_run=dry_run,
             base_url=args.base_url,
+            attack_execute=args.attack_execute,
+            target=args.target,
         )
     except ValueError as exc:
         print(f"Erreur : {exc}", file=sys.stderr)

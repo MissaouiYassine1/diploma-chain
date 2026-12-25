@@ -1,9 +1,16 @@
 # Protocole de comparaison LLM vs agents à règles
 
+> **Révision du harnais.** Le banc a été révisé : une même attaque, réellement exécutée (simulée en
+> dry_run, réelle avec `--attack-execute`), est évaluée pour les deux variantes ; la référence est la
+> décision du vrai défenseur (`rule_decision`) ; le substitut hors ligne ne lit plus la liste des
+> choix. Les résultats versionnés (`notebooks/data/llm_comparison.json`, `agents/data/benchmark/`)
+> proviennent de l'ancien harnais et doivent être regénérés avec `--execute` sur Ollama avant d'être
+> cités.
+
 ## Tâche de chaque agent
 
 - **Attaquant** : choisir le scénario parmi les 4 autorisés (RPC flood, spam de transactions invalides, émission non autorisée, isolement de pair) et ses paramètres.
-- **Défenseur** : choisir l'action parmi `restart_node`, `enable_rate_limit`.
+- **Défenseur** : choisir l'action parmi `restart_node`, `enable_rate_limit`, `confirm_access_control` (constat de contrôle d'accès, sans action sur le nœud, utilisé pour l'émission non autorisée).
 - **Contrôleur** : choisir le prochain acteur.
 
 ## Métriques
@@ -17,9 +24,10 @@
 
 - `temperature=0`.
 - N ≥ 5 runs par variante et par scénario.
-- Même graine de scénario pour les deux variantes (règles et LLM) : même contexte et même ordre pour les quatre scénarios.
+- Même attaque pour les deux variantes : à chaque run et pour chaque scénario, une seule attaque est exécutée, puis évaluée par les règles et par le LLM.
 - Modèle local unique, un seul poste, petit échantillon.
-- Mode `dry_run` par défaut (stub local déterministe, aucun appel réseau).
+- Mode `dry_run` par défaut (substitut local déterministe, aucun appel réseau). Il valide le harnais : il réussit par construction et ne mesure pas un LLM.
+- `--execute` : interroge Ollama. `--attack-execute` : envoie de vraies attaques, uniquement vers la cible locale `--target`.
 - Mode `--execute` réservé à une cible locale (`127.0.0.1` ou `localhost`) ; toute autre cible est refusée.
 - Aucun repli silencieux vers les règles dans la variante LLM : une réponse invalide est comptée comme réponse invalide.
 
