@@ -40,8 +40,15 @@ from app.verification import evaluate_status  # noqa: E402
 EXPECTED_CHAIN_ID = 1337
 
 
-def send(w3: Web3, contract, account, fn_name: str, *args) -> tuple[str, float, float]:
-    """Envoyer une transaction signée ; renvoie (hash, latence d'envoi ms, latence de minage ms)."""
+GAS_LIMIT = 1_000_000
+
+
+def send(w3: Web3, contract, account, fn_name: str, *args) -> dict:
+    """Envoyer une transaction signée et mesurer ses coûts.
+
+    Renvoie un dictionnaire : hash, latences (envoi et minage en ms), gas réellement consommé
+    (``gasUsed`` du reçu), gas limite demandé et coût en wei (gasUsed x prix effectif).
+    """
     nonce = w3.eth.get_transaction_count(account.address)
     # EIP-1559 : le genesis London fixe un base fee (1 gwei au départ) ; les frais doivent le couvrir.
     base_fee = w3.eth.get_block("latest")["baseFeePerGas"]
@@ -49,7 +56,7 @@ def send(w3: Web3, contract, account, fn_name: str, *args) -> tuple[str, float, 
         {
             "from": account.address,
             "nonce": nonce,
-            "gas": 1_000_000,
+            "gas": GAS_LIMIT,
             "maxFeePerGas": 2 * base_fee + 1,
             "maxPriorityFeePerGas": 1,
             "type": 2,
@@ -64,7 +71,30 @@ def send(w3: Web3, contract, account, fn_name: str, *args) -> tuple[str, float, 
     mined = (time.perf_counter() - start) * 1000
     if receipt["status"] != 1:
         raise RuntimeError(f"transaction {fn_name} échouée : {tx_hash.hex()}")
-    return tx_hash.hex(), round(sent, 1), round(mined, 1)
+    gas_used = int(receipt["gasUsed"])
+    effective_price = int(receipt.get("effectiveGasPrice", 0))
+    return {
+        "tx_hash": tx_hash.hex(),
+        "send_ms": round(sent, 1),
+        "mined_ms": round(mined, 1),
+        "gas_used": gas_used,
+        "gas_limit": GAS_LIMIT,
+        "effective_gas_price_wei": effective_price,
+        "cost_wei": gas_used * effective_price,
+    }
+
+
+def gas_summary(transactions: list[dict]) -> dict:
+    """Statistiques de gas (min, moyenne, max) pour un ensemble de transactions."""
+    values = [t["gas_used"] for t in transactions]
+    if not values:
+        return {"count": 0, "min": 0, "mean": 0.0, "max": 0}
+    return {
+        "count": len(values),
+        "min": min(values),
+        "mean": round(sum(values) / len(values), 1),
+        "max": max(values),
+    }
 
 
 def verify(reader: Web3ChainReader, diploma_id: str, pdf: bytes) -> dict:
@@ -119,15 +149,15 @@ def main() -> None:
         diploma_id = f"DIP-2026-{i:04d}"
         pdf = authentic_pdf(i)
         digest = bytes.fromhex(sha256_bytes(pdf))
-        tx_hash, sent_ms, mined_ms = send(w3, contract, account, "issueDiploma", diploma_id, digest)
-        issued.append({"diploma_id": diploma_id, "tx_hash": tx_hash, "send_ms": sent_ms, "mined_ms": mined_ms})
+        tx = send(w3, contract, account, "issueDiploma", diploma_id, digest)
+        issued.append({"diploma_id": diploma_id, **tx})
 
     # Diplôme 5 : émis puis révoqué par son émetteur
     revoked_id = "DIP-2026-0005"
     pdf5 = authentic_pdf(5)
-    _, s5, m5 = send(w3, contract, account, "issueDiploma", revoked_id, bytes.fromhex(sha256_bytes(pdf5)))
-    issued.append({"diploma_id": revoked_id, "tx_hash": None, "send_ms": s5, "mined_ms": m5})
-    rev_hash, rs, rm = send(w3, contract, account, "revokeDiploma", revoked_id)
+    issue5 = send(w3, contract, account, "issueDiploma", revoked_id, bytes.fromhex(sha256_bytes(pdf5)))
+    issued.append({"diploma_id": revoked_id, **issue5})
+    revocation = send(w3, contract, account, "revokeDiploma", revoked_id)
 
     checks = []
     for i in range(1, 5):
@@ -141,7 +171,11 @@ def main() -> None:
         "network": {"rpc_url": rpc_url, "chain_id": chain_id, "contract_address": contract_address},
         "issuer": account.address,
         "issuances": issued,
-        "revocation": {"diploma_id": revoked_id, "tx_hash": rev_hash, "send_ms": rs, "mined_ms": rm},
+        "revocation": {"diploma_id": revoked_id, **revocation},
+        "gas": {
+            "issueDiploma": gas_summary(issued),
+            "revokeDiploma": gas_summary([revocation]),
+        },
         "checks": checks,
         "expected": {
             "DIP-2026-0001": "authentique",

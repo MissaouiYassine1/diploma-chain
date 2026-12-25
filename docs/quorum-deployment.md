@@ -46,6 +46,9 @@ export QUORUM_RPC_URL=http://127.0.0.1:20000 CONTRACT_ADDRESS=0x… \
 python backend/scripts/quorum_e2e.py --out agents/data/quorum_e2e.json
 ```
 
+Pour chaque transaction (chaque `issueDiploma` et `revokeDiploma`), le JSON contient `gas_used` (`gasUsed` du reçu), `gas_limit`, `effective_gas_price_wei` et `cost_wei`. Le bloc `gas` donne le minimum, la moyenne et le maximum par fonction. Le gas est mesuré sur le réseau réel, pas estimé.
+
+
 Le script émet 4 diplômes, en révoque 1, puis vérifie 7 cas (authentique, révoqué, falsifié, inconnu).
 Il échoue si le contrat contient déjà `DIP-2026-0001` : déployez un contrat neuf.
 
