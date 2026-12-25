@@ -1,0 +1,141 @@
+﻿**********************
+Début de la transcription Windows PowerShell
+Heure de début : 20261224162016
+Nom d'utilisateur : DESKTOP-JL3JTKR\Lenovo
+Utilisateur runAs :  DESKTOP-JL3JTKR\Lenovo
+Nom de la configuration : 
+Ordinateur : DESKTOP-JL3JTKR (Microsoft Windows NT 10.0.26300.0)
+Application hôte : C:\WINDOWS\System32\WindowsPowerShell\v1.0\powershell.exe -ExecutionPolicy Bypass -File .\run_diplomachain.ps1
+ID de processus : 29060
+PSVersion: 5.1.26100.10248
+PSEdition: Desktop
+PSCompatibleVersions: 1.0, 2.0, 3.0, 4.0, 5.0, 5.1.26100.10248
+BuildVersion: 10.0.26100.10248
+CLRVersion: 4.0.30319.42000
+WSManStackVersion: 3.0
+PSRemotingProtocolVersion: 2.3
+SerializationVersion: 1.1.0.1
+**********************
+
+=== 0. Prerequis ===
+>> docker version --format {{.Server.Version}}
+29.1.3
+>> docker compose version
+Docker Compose version v5.0.1
+>> py -3 --version
+Python 3.14.2
+[OK] 0. Prerequis
+
+=== 1. Environnement Python (.venv) et dependances agents ===
+>> D:\projets\diploma-chain\.venv\Scripts\python.exe -m pip install --upgrade pip -q
+
+>> D:\projets\diploma-chain\.venv\Scripts\python.exe -m pip install -q -r agents\requirements.txt
+
+[OK] 1. Environnement Python (.venv) et dependances agents
+
+=== 2. Fichier .env ===
+  .env existant conserve
+[OK] 2. Fichier .env
+
+=== 3. Stack Docker (chain, backend, frontend) ===
+>> docker compose down
+
+>> docker compose up --build -d
+
+PS>Erreur de terminaison (Invoke-WebRequest) : « La connexion sous-jacente a été fermée : La connexion a été interrompue de manière inattendue. »
+  OK : http://localhost:8000/docs
+  OK : http://localhost:3000
+[OK] 3. Stack Docker (chain, backend, frontend)
+
+=== 3b. Coherence de l'adresse du contrat ===
+  ATTENTION : adresse deployee 0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266 differente de .env (0x5FbDB2315678afecb367f032d93F642f64180aa3).
+  Mettez-la dans .env (CONTRACT_ADDRESS et NEXT_PUBLIC_CONTRACT_ADDRESS) puis relancez l'etape 3.
+[OK] 3b. Coherence de l'adresse du contrat
+
+=== 4. Tests backend unitaires (Docker, environnement vide) ===
+>> docker compose build backend-test
+
+>> docker compose --profile test run --rm --no-deps backend-test env -u RPC_URL -u CONTRACT_ADDRESS python -m pytest -m not integration -q
+
+[OK] 4. Tests backend unitaires (Docker, environnement vide)
+
+=== 5. Tests d'integration (stack Docker) ===
+>> docker compose --profile test run --rm --no-deps backend-test pytest -m integration
+
+[OK] 5. Tests d'integration (stack Docker)
+
+=== 6a. Tests contrats (Hardhat) ===
+>> npm.cmd ci
+
+>> npx.cmd hardhat test
+
+[OK] 6a. Tests contrats (Hardhat)
+
+=== 6b. Tests frontend (Vitest) ===
+>> npm.cmd ci
+
+>> npm.cmd test
+
+[OK] 6b. Tests frontend (Vitest)
+
+=== 6c. Tests agents (pytest) ===
+>> D:\projets\diploma-chain\.venv\Scripts\python.exe -m pytest tests -q
+
+[OK] 6c. Tests agents (pytest)
+
+=== 7. Agents orchestrateur (simulation dry_run) ===
+>> D:\projets\diploma-chain\.venv\Scripts\python.exe -m agents.orchestrator --max-iterations 12
+
+[OK] 7. Agents orchestrateur (simulation dry_run)
+
+=== 8. Banc d'essai LLM vs regles ===
+>> D:\projets\diploma-chain\.venv\Scripts\python.exe -m agents.benchmark.compare_llm --execute --runs 5 --model llama3.1:8b
+
+  Instantane notebook mis a jour : comparison_2026-12-24T16-27-53.json
+[OK] 8. Banc d'essai LLM vs regles
+
+=== 9a. Notebook d'analyse hors ligne ===
+>> D:\projets\diploma-chain\.venv\Scripts\python.exe -m pip install -q -r agents\requirements-notebook.txt
+
+>> D:\projets\diploma-chain\.venv\Scripts\python.exe -m agents.reporting.build_notebook --execute
+
+>> D:\projets\diploma-chain\.venv\Scripts\python.exe -m nbconvert --to notebook --execute --inplace notebooks\security_analysis.ipynb
+
+[OK] 9a. Notebook d'analyse hors ligne
+
+=== 9b. Notebook Quorum ===
+[IGNOREE] Ignore par defaut (reseau Quorum requis). Relancer avec -WithQuorum.
+
+=== 10. Rapport consolide (Markdown) ===
+  Fichier genere : D:\projets\diploma-chain\outputs\rapport_diplomachain.md
+[OK] 10. Rapport consolide (Markdown)
+
+=== 11. Arret de la stack Docker ===
+>> docker compose down
+
+[OK] 11. Arret de la stack Docker
+
+================ BILAN ================
+OK       0. Prerequis
+OK       1. Environnement Python (.venv) et dependances agents
+OK       2. Fichier .env
+OK       3. Stack Docker (chain, backend, frontend)
+OK       3b. Coherence de l'adresse du contrat
+OK       4. Tests backend unitaires (Docker, environnement vide)
+OK       5. Tests d'integration (stack Docker)
+OK       6a. Tests contrats (Hardhat)
+OK       6b. Tests frontend (Vitest)
+OK       6c. Tests agents (pytest)
+OK       7. Agents orchestrateur (simulation dry_run)
+OK       8. Banc d'essai LLM vs regles
+OK       9a. Notebook d'analyse hors ligne
+IGNOREE  9b. Notebook Quorum
+OK       10. Rapport consolide (Markdown)
+OK       11. Arret de la stack Docker
+Rapport d'execution : D:\projets\diploma-chain\outputs\RAPPORT_EXECUTION.md
+Rapport consolide   : D:\projets\diploma-chain\outputs\rapport_diplomachain.md
+Journal             : D:\projets\diploma-chain\outputs\journal_execution.txt
+**********************
+Fin de la transcription Windows PowerShell
+Heure de fin : 20261224162810
+**********************
