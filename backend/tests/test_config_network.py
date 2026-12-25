@@ -58,3 +58,20 @@ def test_contract_address_hardhat():
         assert settings.contract_address != ""
     finally:
         os.environ.pop("NETWORK", None)
+
+
+def test_contract_address_hardhat_is_fresh_node_address(monkeypatch):
+    """Nœud Hardhat vierge : le premier contrat du compte n°0 est 0x5FbD…aa3, pas 0x0165…"""
+    monkeypatch.delenv("CONTRACT_ADDRESS", raising=False)
+    monkeypatch.setenv("NETWORK", NETWORK_HARDHAT)
+    assert get_settings().contract_address == "0x5FbDB2315678afecb367f032d93F642f64180aa3"
+
+
+def test_cors_origins_default_to_local_frontend(monkeypatch):
+    monkeypatch.delenv("CORS_ORIGINS", raising=False)
+    assert get_settings().cors_origins == ("http://localhost:3000", "http://127.0.0.1:3000")
+
+
+def test_cors_origins_parsed_from_env(monkeypatch):
+    monkeypatch.setenv("CORS_ORIGINS", " https://a.example , https://b.example,, ")
+    assert get_settings().cors_origins == ("https://a.example", "https://b.example")

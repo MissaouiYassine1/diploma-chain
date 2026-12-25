@@ -115,3 +115,26 @@ def test_get_diploma_returns_503_when_chain_unavailable(client):
 def test_openapi_documents_routes(client):
     paths = client.get("/openapi.json").json()["paths"]
     assert {"/health", "/api/v1/hash", "/api/v1/verify", "/api/v1/diplomas/{diploma_id}"} <= set(paths)
+
+
+def test_cors_autorise_le_frontend_local(client):
+    """Le navigateur (frontend sur :3000) doit recevoir l'en-tête CORS pour appeler l'API."""
+    r = client.get("/health", headers={"Origin": "http://localhost:3000"})
+    assert r.headers.get("access-control-allow-origin") == "http://localhost:3000"
+
+
+def test_cors_refuse_une_origine_inconnue(client):
+    r = client.get("/health", headers={"Origin": "https://attaquant.example"})
+    assert "access-control-allow-origin" not in r.headers
+
+
+def test_cors_preflight_pour_verify(client):
+    r = client.options(
+        "/api/v1/verify",
+        headers={
+            "Origin": "http://localhost:3000",
+            "Access-Control-Request-Method": "POST",
+        },
+    )
+    assert r.status_code == 200
+    assert r.headers.get("access-control-allow-origin") == "http://localhost:3000"

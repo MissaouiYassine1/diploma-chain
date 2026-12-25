@@ -12,6 +12,13 @@ NETWORK_CHOICES = [NETWORK_HARDHAT, NETWORK_QUORUM]
 
 DEFAULT_NETWORK = NETWORK_HARDHAT
 
+# Premier contrat déployé par le compte n°0 d'un nœud Hardhat vierge (nonce 0).
+# Si le nœud a déjà servi, deploy.js affiche une autre adresse : utilisez-la via CONTRACT_ADDRESS.
+HARDHAT_FRESH_NODE_CONTRACT_ADDRESS = "0x5FbDB2315678afecb367f032d93F642f64180aa3"
+
+# Origines autorisées à appeler l'API depuis un navigateur (frontend Next.js).
+DEFAULT_CORS_ORIGINS = "http://localhost:3000,http://127.0.0.1:3000"
+
 
 @dataclass(frozen=True)
 class Settings:
@@ -19,8 +26,14 @@ class Settings:
     rpc_url: str
     contract_address: str
     max_upload_bytes: int
+    cors_origins: tuple[str, ...] = ()
     rpc_timeout: int = 10
     rpc_retries: int = 2
+
+
+def parse_origins(raw: str) -> tuple[str, ...]:
+    """Découper une liste d'origines séparées par des virgules, sans espaces ni vides."""
+    return tuple(origin.strip() for origin in raw.split(",") if origin.strip())
 
 
 def get_settings() -> Settings:
@@ -33,7 +46,7 @@ def get_settings() -> Settings:
     )
     contract_address = os.environ.get(
         "CONTRACT_ADDRESS",
-        "" if network == NETWORK_QUORUM else "0x0165878A594ca255338adfa4d48449f69242Eb8F",
+        "" if network == NETWORK_QUORUM else HARDHAT_FRESH_NODE_CONTRACT_ADDRESS,
     )
     max_upload_bytes = int(os.environ.get("MAX_UPLOAD_MB", "10")) * 1024 * 1024
     return Settings(
@@ -41,4 +54,5 @@ def get_settings() -> Settings:
         rpc_url=rpc_url,
         contract_address=contract_address,
         max_upload_bytes=max_upload_bytes,
+        cors_origins=parse_origins(os.environ.get("CORS_ORIGINS", DEFAULT_CORS_ORIGINS)),
     )

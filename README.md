@@ -364,6 +364,7 @@ Modèle : [`.env.example`](.env.example). Ne committez jamais `.env`.
 | `NETWORK` | backend | `hardhat` | `hardhat` ou `quorum` ; ne change que les valeurs par défaut de `RPC_URL` et `CONTRACT_ADDRESS` |
 | `RPC_URL` | backend | `http://127.0.0.1:8545` (`hardhat`), `http://127.0.0.1:20000` (`quorum`) | Nœud JSON-RPC (Docker : `http://chain:8545`) |
 | `MAX_UPLOAD_MB` | backend | `10` | Taille maximale d'un PDF (Docker : modifier `docker-compose.yml`) |
+| `CORS_ORIGINS` | backend | `http://localhost:3000,http://127.0.0.1:3000` | Origines autorisées à appeler l'API depuis le navigateur (séparées par des virgules) |
 | `LOCAL_RPC_URL` | contracts | `http://127.0.0.1:8545` | Nœud ciblé par `--network localhost` |
 | `SEPOLIA_RPC_URL` | contracts | RPC public | Nœud Sepolia |
 | `DEPLOYER_PRIVATE_KEY` | contracts | — | Clé d'un compte **de test** pour Sepolia |
@@ -373,7 +374,7 @@ Modèle : [`.env.example`](.env.example). Ne committez jamais `.env`.
 | `AGENTS_DATA_DIR` | agents | `agents/data` | Dossier de sortie des événements et des runs |
 | `AGENTS_USE_LLM` | agents | `0` | `1` pour le routage par LLM local (Ollama) |
 
-**Adresse par défaut du contrat.** Avec `NETWORK=hardhat`, le backend utilise `0x0165878A594ca255338adfa4d48449f69242Eb8F` si `CONTRACT_ADDRESS` est absent ; avec `NETWORK=quorum`, la valeur par défaut est vide et le backend répond 503 tant qu'elle n'est pas définie. Définissez toujours `CONTRACT_ADDRESS` explicitement.
+**Adresse par défaut du contrat.** Avec `NETWORK=hardhat`, le backend utilise `0x5FbDB2315678afecb367f032d93F642f64180aa3` si `CONTRACT_ADDRESS` est absent ; avec `NETWORK=quorum`, la valeur par défaut est vide et le backend répond 503 tant qu'elle n'est pas définie. Définissez toujours `CONTRACT_ADDRESS` explicitement.
 
 ---
 
