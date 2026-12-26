@@ -37,22 +37,22 @@
 - Un seul poste de travail.
 - Petit échantillon statistique.
 
-## Résultats de la comparaison (run du 2026-12-24)
+## Résultats de la comparaison (run du 2026-12-26)
 
 **Modèle** : llama3.1:8b (Ollama local)
 **Nombre de runs** : 5 par variante et par scénario
-**Date (UTC)** : 2026-12-24T13:21:46
-**Machine** : DESKTOP-JL3JTKR (Windows 11, Python 3.14.2)
+**Date (UTC)** : 2026-12-26T11:11:01
+**Machine** : DESKTOP-JL3JTKR (Windows-11-10.0.26300-SP0), Python 3.14.2
 **Scénarios testés** : RPC flood, spam de transactions invalides, émission non autorisée, isolement de pair
 **Commande** : `python -m agents.benchmark.compare_llm --execute --runs 5 --model llama3.1:8b`
-**Source brute** : `agents/data/benchmark/comparison_2026-12-24T14-21-46.json` et `.md`
+**Source brute** : `agents/data/benchmark/comparison_2026-12-26T12-11-01.json` et `.md`
 
 ### Résultats agrégés
 
 | Variante | Taux de succès | Taux réponses valides | Itérations moyennes | Durée moyenne (s) | Reproductibilité |
 |---|---|---|---|---|---|
 | règles | 100.00% | 100.00% | 2.00 | 0.0000 | 100.00% |
-| LLM | 25.00% | 100.00% | 2.00 | 1.4541 | 100.00% |
+| LLM | 25.00% | 100.00% | 2.00 | 9.1685 | 100.00% |
 
 ### Résultats par scénario
 
@@ -62,16 +62,16 @@
 | règles | spam de transactions invalides | 100.00% | 100.00% | 0.0000 | 100.00% |
 | règles | émission non autorisée | 100.00% | 100.00% | 0.0000 | 100.00% |
 | règles | isolement de pair | 100.00% | 100.00% | 0.0000 | 100.00% |
-| LLM | RPC flood | 0.00% | 100.00% | 1.2779 | 100.00% |
-| LLM | spam de transactions invalides | 0.00% | 100.00% | 1.2797 | 100.00% |
-| LLM | émission non autorisée | 0.00% | 100.00% | 1.6618 | 100.00% |
-| LLM | isolement de pair | 100.00% | 100.00% | 1.5969 | 100.00% |
+| LLM | RPC flood | 0.00% | 100.00% | 26.3025 | 100.00% |
+| LLM | spam de transactions invalides | 0.00% | 100.00% | 2.6606 | 100.00% |
+| LLM | émission non autorisée | 0.00% | 100.00% | 3.0811 | 100.00% |
+| LLM | isolement de pair | 100.00% | 100.00% | 4.6296 | 100.00% |
 
 ## Interprétation
 
 Sur ce run, les deux variantes produisent 100 % de réponses valides (sortie parsable et valeur dans l'ensemble autorisé) et sont parfaitement reproductibles par scénario avec `temperature=0` (5 décisions identiques sur 5 runs).
 
-En revanche, l'accord avec la décision de référence des règles chute à 25 % pour la variante LLM. Le modèle local choisit `restart_node` pour les quatre scénarios et ne retrouve le bon scénario que pour l'isolement de pair ; pour les trois autres scénarios, il choisit `RPC flood` ou `isolement de pair`. La variante LLM est donc valide mais peu discriminante sur cet échantillon. Elle est aussi plus lente : environ 1,45 s par run contre une durée négligeable pour les règles (temps mesuré sous la milliseconde).
+En revanche, l'accord avec la décision de référence des règles chute à 25 % pour la variante LLM. Le modèle local choisit le bon scénario pour le RPC flood et l'isolement de pair, mais confond le spam avec le RPC flood et l'émission non autorisée avec l'isolement de pair. Pour l'action, il retrouve 3 décisions sur 4. La variante LLM reste donc valide et reproductible, mais peu fiable sur cet échantillon. Elle est aussi beaucoup plus lente : environ 9,2 s par run contre une durée négligeable pour les règles (temps mesuré sous la milliseconde).
 
 Ces résultats doivent être interprétés avec prudence :
 
