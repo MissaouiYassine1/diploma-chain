@@ -1,5 +1,5 @@
 {
-  "source": "agents/benchmark/compare_llm.py (décisions de référence)",
+  "source": "agents/defender/agent.py::rule_decision (décisions de référence, vrai défenseur)",
   "scenarios": [
     "RPC flood",
     "spam de transactions invalides",
@@ -8,12 +8,13 @@
   ],
   "authorized_actions": [
     "restart_node",
-    "enable_rate_limit"
+    "enable_rate_limit",
+    "confirm_access_control"
   ],
   "rule_actions": {
     "RPC flood": "enable_rate_limit",
     "spam de transactions invalides": "enable_rate_limit",
-    "émission non autorisée": "restart_node",
+    "émission non autorisée": "confirm_access_control",
     "isolement de pair": "restart_node"
   }
 }

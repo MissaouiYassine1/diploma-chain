@@ -3,7 +3,7 @@
 - **Modèle** : llama3.1:8b
 - **Mode** : execute
 - **Nombre de runs** : 5 par variante et par scénario
-- **Date (UTC)** : 2026-12-24T13:21:46.271925+00:00
+- **Date (UTC)** : 2026-12-24T15:27:53.591387+00:00
 - **Machine** : DESKTOP-JL3JTKR (Windows-11-10.0.26300-SP0)
 - **Python** : 3.14.2
 
@@ -12,7 +12,7 @@
 | Variante | Taux de succès | Taux réponses valides | Itérations moyennes | Durée moyenne (s) | Reproductibilité |
 |---|---|---|---|---|---|
 | rules | 100.00% | 100.00% | 2.00 | 0.0000 | 100.00% |
-| llm | 25.00% | 100.00% | 2.00 | 1.4541 | 100.00% |
+| llm | 25.00% | 100.00% | 2.00 | 2.1158 | 100.00% |
 
 ## Résultats par scénario
 
@@ -22,10 +22,10 @@
 | rules | spam de transactions invalides | 100.00% | 100.00% | 0.0000 | 100.00% |
 | rules | émission non autorisée | 100.00% | 100.00% | 0.0000 | 100.00% |
 | rules | isolement de pair | 100.00% | 100.00% | 0.0000 | 100.00% |
-| llm | RPC flood | 0.00% | 100.00% | 1.2779 | 100.00% |
-| llm | spam de transactions invalides | 0.00% | 100.00% | 1.2797 | 100.00% |
-| llm | émission non autorisée | 0.00% | 100.00% | 1.6618 | 100.00% |
-| llm | isolement de pair | 100.00% | 100.00% | 1.5969 | 100.00% |
+| llm | RPC flood | 0.00% | 100.00% | 4.2746 | 100.00% |
+| llm | spam de transactions invalides | 0.00% | 100.00% | 1.1636 | 100.00% |
+| llm | émission non autorisée | 0.00% | 100.00% | 1.4765 | 100.00% |
+| llm | isolement de pair | 100.00% | 100.00% | 1.5485 | 100.00% |
 
 ## Définition des métriques
 

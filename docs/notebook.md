@@ -46,7 +46,7 @@ Cette section liste les artefacts et sources inclus dans le notebook Jupyter ex�
 
 - **Fichiers source** : `agents/attacker/llm_agent.py`, `agents/defender/llm_agent.py`, `agents/graph/`, `agents/benchmark/`
 - **Documentation** : `docs/llm-comparison.md`
-- **Instantané versionné** : `notebooks/data/llm_comparison.json` (copie de la sortie réelle `agents/data/benchmark/comparison_2026-12-24T14-21-46.json`)
+- **Instantané versionné** : `notebooks/data/llm_comparison.json` (copie de la sortie réelle `agents/data/benchmark/comparison_2026-12-26T12-11-01.json`, Ollama llama3.1:8b, attaques simulées)
 - **Contenu** : tableaux agrégé et par scénario (taux de succès, réponses valides, durée, reproductibilité) et graphiques (taux de succès et durée moyenne par scénario)
 - **Méthodologie** : 5 runs par variante et par scénario, `temperature=0`, même contexte de scénario pour les deux variantes, mode `--execute` sur Ollama local (`127.0.0.1`)
 
