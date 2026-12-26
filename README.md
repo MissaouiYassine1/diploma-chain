@@ -488,7 +488,7 @@ cd frontend && npm run dev
 
 Dans MetaMask : ajoutez un réseau RPC `http://127.0.0.1:20000`, chaîne `1337`, symbole `ETH`, puis importez la même clé de dev que ci-dessus.
 
-**4. Scénario complet automatisé** (émet 4 diplômes, en révoque 1, puis vérifie 7 cas)
+**4. Scénario complet automatisé** (émet 5 diplômes dont 1 révoqué, puis vérifie 7 cas)
 
 ```bash
 pip install -r backend/requirements.txt
