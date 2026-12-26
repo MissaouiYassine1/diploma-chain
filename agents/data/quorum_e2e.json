@@ -1,0 +1,158 @@
+{
+  "network": {
+    "rpc_url": "http://127.0.0.1:20000",
+    "chain_id": 1337,
+    "contract_address": "0x610178dA211FEF7D417bC0e6FeD39F05609AD788"
+  },
+  "issuer": "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
+  "issuances": [
+    {
+      "diploma_id": "DIP-2026-0001",
+      "tx_hash": "cf7133f2d3553f976ccb1dcea325d6401d6aabb397885ba43632e81f6191460d",
+      "send_ms": 12.4,
+      "mined_ms": 565.8,
+      "gas_used": 74598,
+      "gas_limit": 1000000,
+      "effective_gas_price_wei": 8,
+      "cost_wei": 596784
+    },
+    {
+      "diploma_id": "DIP-2026-0002",
+      "tx_hash": "00b0ad1a6f7296866424300cee6a329735be7fb3df82be646004c53cf923f167",
+      "send_ms": 8.1,
+      "mined_ms": 1974.7,
+      "gas_used": 74574,
+      "gas_limit": 1000000,
+      "effective_gas_price_wei": 8,
+      "cost_wei": 596592
+    },
+    {
+      "diploma_id": "DIP-2026-0003",
+      "tx_hash": "35551b3e906c0f6f181207b829cc40517a605c8c7e997e00f9f8c0f02cc385c5",
+      "send_ms": 11.9,
+      "mined_ms": 1856.6,
+      "gas_used": 74598,
+      "gas_limit": 1000000,
+      "effective_gas_price_wei": 8,
+      "cost_wei": 596784
+    },
+    {
+      "diploma_id": "DIP-2026-0004",
+      "tx_hash": "ea84bac1e5c8bf00687ce505a912468c452eed4e606421b56645cfd92283725b",
+      "send_ms": 6.7,
+      "mined_ms": 1850.2,
+      "gas_used": 74598,
+      "gas_limit": 1000000,
+      "effective_gas_price_wei": 8,
+      "cost_wei": 596784
+    },
+    {
+      "diploma_id": "DIP-2026-0005",
+      "tx_hash": "87b42ba29f78e74633978c3999f94e1e75fa1b9b50ddcc22d175078d30daeced",
+      "send_ms": 9.2,
+      "mined_ms": 1950.7,
+      "gas_used": 74598,
+      "gas_limit": 1000000,
+      "effective_gas_price_wei": 8,
+      "cost_wei": 596784
+    }
+  ],
+  "revocation": {
+    "diploma_id": "DIP-2026-0005",
+    "tx_hash": "bd668841d4dd8c8844f7cd271460cd01da759f35f4faa33c229a057b01a71bd5",
+    "send_ms": 11.7,
+    "mined_ms": 1845.5,
+    "gas_used": 30700,
+    "gas_limit": 1000000,
+    "effective_gas_price_wei": 8,
+    "cost_wei": 245600
+  },
+  "gas": {
+    "issueDiploma": {
+      "count": 5,
+      "min": 74574,
+      "mean": 74593.2,
+      "max": 74598
+    },
+    "revokeDiploma": {
+      "count": 1,
+      "min": 30700,
+      "mean": 30700.0,
+      "max": 30700
+    }
+  },
+  "checks": [
+    {
+      "diploma_id": "DIP-2026-0001",
+      "status": "authentique",
+      "computed_hash": "1ae56beea36e8d2641bafd778d6b9d4d2ac4581362958718f12d9ae4b499aa3d",
+      "onchain_hash": "1ae56beea36e8d2641bafd778d6b9d4d2ac4581362958718f12d9ae4b499aa3d",
+      "issuer": "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
+      "revoked": false,
+      "verify_latency_ms": 23.1
+    },
+    {
+      "diploma_id": "DIP-2026-0002",
+      "status": "authentique",
+      "computed_hash": "ab94a85869abcabdbd00ea634ade984d816a2f210152767a49474f00b882d5cb",
+      "onchain_hash": "ab94a85869abcabdbd00ea634ade984d816a2f210152767a49474f00b882d5cb",
+      "issuer": "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
+      "revoked": false,
+      "verify_latency_ms": 22.3
+    },
+    {
+      "diploma_id": "DIP-2026-0003",
+      "status": "authentique",
+      "computed_hash": "8867261aae8664d87515edee88eb2a2b3be708688c7614a727a68cce128d5ba9",
+      "onchain_hash": "8867261aae8664d87515edee88eb2a2b3be708688c7614a727a68cce128d5ba9",
+      "issuer": "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
+      "revoked": false,
+      "verify_latency_ms": 18.1
+    },
+    {
+      "diploma_id": "DIP-2026-0004",
+      "status": "authentique",
+      "computed_hash": "a1829bea99451bf2a364ee20184237f89dc874ddbe72d1831c5f74e5a794326d",
+      "onchain_hash": "a1829bea99451bf2a364ee20184237f89dc874ddbe72d1831c5f74e5a794326d",
+      "issuer": "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
+      "revoked": false,
+      "verify_latency_ms": 16.7
+    },
+    {
+      "diploma_id": "DIP-2026-0001",
+      "status": "falsifie",
+      "computed_hash": "b96df5752eaf3ac89a03cf849d8fedf46c349d130b32042648c3d380d0dfecca",
+      "onchain_hash": "1ae56beea36e8d2641bafd778d6b9d4d2ac4581362958718f12d9ae4b499aa3d",
+      "issuer": "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
+      "revoked": false,
+      "verify_latency_ms": 15.7
+    },
+    {
+      "diploma_id": "DIP-2026-0005",
+      "status": "revoque",
+      "computed_hash": "6f8b72125090296de4d356560a607893a121db2a801ae148019d04b85d12fcf6",
+      "onchain_hash": "6f8b72125090296de4d356560a607893a121db2a801ae148019d04b85d12fcf6",
+      "issuer": "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
+      "revoked": true,
+      "verify_latency_ms": 16.9
+    },
+    {
+      "diploma_id": "DIP-2026-9999",
+      "status": "inconnu",
+      "computed_hash": "4634299362d22547dbb11e9b4d980909362dc0b7760959f6f66a44bd7284b798",
+      "onchain_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+      "issuer": null,
+      "revoked": false,
+      "verify_latency_ms": 15.6
+    }
+  ],
+  "expected": {
+    "DIP-2026-0001": "authentique",
+    "DIP-2026-0002": "authentique",
+    "DIP-2026-0003": "authentique",
+    "DIP-2026-0004": "authentique",
+    "DIP-2026-0005": "revoque",
+    "DIP-2026-9999": "inconnu"
+  },
+  "all_as_expected": true
+}

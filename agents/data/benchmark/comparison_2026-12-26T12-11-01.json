@@ -1,0 +1,911 @@
+{
+  "timestamp": "2026-12-26T11:11:01.719801+00:00",
+  "model": "llama3.1:8b",
+  "mode": "execute",
+  "dry_run": false,
+  "attack_mode": "dry_run",
+  "runs": 5,
+  "scenarios": [
+    "RPC flood",
+    "spam de transactions invalides",
+    "émission non autorisée",
+    "isolement de pair"
+  ],
+  "base_url": "http://127.0.0.1:11434",
+  "target": "http://127.0.0.1:20000",
+  "host": "DESKTOP-JL3JTKR",
+  "platform": "Windows-11-10.0.26300-SP0",
+  "python": "3.14.2",
+  "results": {
+    "rules": {
+      "per_scenario": {
+        "RPC flood": {
+          "runs": 5,
+          "success_rate": 1.0,
+          "valid_response_rate": 1.0,
+          "avg_iterations": 2.0,
+          "avg_duration_seconds": 0.0,
+          "reproducibility": 1.0
+        },
+        "spam de transactions invalides": {
+          "runs": 5,
+          "success_rate": 1.0,
+          "valid_response_rate": 1.0,
+          "avg_iterations": 2.0,
+          "avg_duration_seconds": 0.0,
+          "reproducibility": 1.0
+        },
+        "émission non autorisée": {
+          "runs": 5,
+          "success_rate": 1.0,
+          "valid_response_rate": 1.0,
+          "avg_iterations": 2.0,
+          "avg_duration_seconds": 0.0,
+          "reproducibility": 1.0
+        },
+        "isolement de pair": {
+          "runs": 5,
+          "success_rate": 1.0,
+          "valid_response_rate": 1.0,
+          "avg_iterations": 2.0,
+          "avg_duration_seconds": 0.0,
+          "reproducibility": 1.0
+        }
+      },
+      "aggregate": {
+        "runs": 20,
+        "success_rate": 1.0,
+        "valid_response_rate": 1.0,
+        "avg_iterations": 2.0,
+        "avg_duration_seconds": 0.0,
+        "reproducibility": 1.0
+      }
+    },
+    "llm": {
+      "per_scenario": {
+        "RPC flood": {
+          "runs": 5,
+          "success_rate": 0.0,
+          "valid_response_rate": 1.0,
+          "avg_iterations": 2.0,
+          "avg_duration_seconds": 26.3025,
+          "reproducibility": 1.0
+        },
+        "spam de transactions invalides": {
+          "runs": 5,
+          "success_rate": 0.0,
+          "valid_response_rate": 1.0,
+          "avg_iterations": 2.0,
+          "avg_duration_seconds": 2.6606,
+          "reproducibility": 1.0
+        },
+        "émission non autorisée": {
+          "runs": 5,
+          "success_rate": 0.0,
+          "valid_response_rate": 1.0,
+          "avg_iterations": 2.0,
+          "avg_duration_seconds": 3.0811,
+          "reproducibility": 1.0
+        },
+        "isolement de pair": {
+          "runs": 5,
+          "success_rate": 1.0,
+          "valid_response_rate": 1.0,
+          "avg_iterations": 2.0,
+          "avg_duration_seconds": 4.6296,
+          "reproducibility": 1.0
+        }
+      },
+      "aggregate": {
+        "runs": 20,
+        "success_rate": 0.25,
+        "valid_response_rate": 1.0,
+        "avg_iterations": 2.0,
+        "avg_duration_seconds": 9.1685,
+        "reproducibility": 1.0
+      }
+    }
+  },
+  "runs_detail": [
+    {
+      "variant": "rules",
+      "target_scenario": "RPC flood",
+      "attack": {
+        "scenario": "rpc_flood",
+        "success": true,
+        "mode": "dry_run"
+      },
+      "reference_action": "enable_rate_limit",
+      "decision": {
+        "scenario": "RPC flood",
+        "action": "enable_rate_limit",
+        "actor": "defender"
+      },
+      "success": true,
+      "valid_response": true,
+      "iterations": 2,
+      "duration_seconds": 0.0,
+      "error": null
+    },
+    {
+      "variant": "llm",
+      "target_scenario": "RPC flood",
+      "attack": {
+        "scenario": "rpc_flood",
+        "success": true,
+        "mode": "dry_run"
+      },
+      "reference_action": "enable_rate_limit",
+      "decision": {
+        "scenario": "RPC flood",
+        "action": "restart_node",
+        "actor": "defender"
+      },
+      "success": false,
+      "valid_response": true,
+      "iterations": 2,
+      "duration_seconds": 121.5462,
+      "error": null
+    },
+    {
+      "variant": "rules",
+      "target_scenario": "spam de transactions invalides",
+      "attack": {
+        "scenario": "invalid_tx_spam",
+        "success": true,
+        "mode": "dry_run"
+      },
+      "reference_action": "enable_rate_limit",
+      "decision": {
+        "scenario": "spam de transactions invalides",
+        "action": "enable_rate_limit",
+        "actor": "defender"
+      },
+      "success": true,
+      "valid_response": true,
+      "iterations": 2,
+      "duration_seconds": 0.0,
+      "error": null
+    },
+    {
+      "variant": "llm",
+      "target_scenario": "spam de transactions invalides",
+      "attack": {
+        "scenario": "invalid_tx_spam",
+        "success": true,
+        "mode": "dry_run"
+      },
+      "reference_action": "enable_rate_limit",
+      "decision": {
+        "scenario": "RPC flood",
+        "action": "enable_rate_limit",
+        "actor": "defender"
+      },
+      "success": false,
+      "valid_response": true,
+      "iterations": 2,
+      "duration_seconds": 2.193,
+      "error": null
+    },
+    {
+      "variant": "rules",
+      "target_scenario": "émission non autorisée",
+      "attack": {
+        "scenario": "unauthorized_issue",
+        "success": false,
+        "mode": "dry_run"
+      },
+      "reference_action": "confirm_access_control",
+      "decision": {
+        "scenario": "émission non autorisée",
+        "action": "confirm_access_control",
+        "actor": "defender"
+      },
+      "success": true,
+      "valid_response": true,
+      "iterations": 2,
+      "duration_seconds": 0.0,
+      "error": null
+    },
+    {
+      "variant": "llm",
+      "target_scenario": "émission non autorisée",
+      "attack": {
+        "scenario": "unauthorized_issue",
+        "success": false,
+        "mode": "dry_run"
+      },
+      "reference_action": "confirm_access_control",
+      "decision": {
+        "scenario": "isolement de pair",
+        "action": "confirm_access_control",
+        "actor": "defender"
+      },
+      "success": false,
+      "valid_response": true,
+      "iterations": 2,
+      "duration_seconds": 2.7907,
+      "error": null
+    },
+    {
+      "variant": "rules",
+      "target_scenario": "isolement de pair",
+      "attack": {
+        "scenario": "peer_isolation",
+        "success": true,
+        "mode": "dry_run"
+      },
+      "reference_action": "restart_node",
+      "decision": {
+        "scenario": "isolement de pair",
+        "action": "restart_node",
+        "actor": "defender"
+      },
+      "success": true,
+      "valid_response": true,
+      "iterations": 2,
+      "duration_seconds": 0.0,
+      "error": null
+    },
+    {
+      "variant": "llm",
+      "target_scenario": "isolement de pair",
+      "attack": {
+        "scenario": "peer_isolation",
+        "success": true,
+        "mode": "dry_run"
+      },
+      "reference_action": "restart_node",
+      "decision": {
+        "scenario": "isolement de pair",
+        "action": "restart_node",
+        "actor": "defender"
+      },
+      "success": true,
+      "valid_response": true,
+      "iterations": 2,
+      "duration_seconds": 11.1818,
+      "error": null
+    },
+    {
+      "variant": "rules",
+      "target_scenario": "RPC flood",
+      "attack": {
+        "scenario": "rpc_flood",
+        "success": true,
+        "mode": "dry_run"
+      },
+      "reference_action": "enable_rate_limit",
+      "decision": {
+        "scenario": "RPC flood",
+        "action": "enable_rate_limit",
+        "actor": "defender"
+      },
+      "success": true,
+      "valid_response": true,
+      "iterations": 2,
+      "duration_seconds": 0.0,
+      "error": null
+    },
+    {
+      "variant": "llm",
+      "target_scenario": "RPC flood",
+      "attack": {
+        "scenario": "rpc_flood",
+        "success": true,
+        "mode": "dry_run"
+      },
+      "reference_action": "enable_rate_limit",
+      "decision": {
+        "scenario": "RPC flood",
+        "action": "restart_node",
+        "actor": "defender"
+      },
+      "success": false,
+      "valid_response": true,
+      "iterations": 2,
+      "duration_seconds": 2.2469,
+      "error": null
+    },
+    {
+      "variant": "rules",
+      "target_scenario": "spam de transactions invalides",
+      "attack": {
+        "scenario": "invalid_tx_spam",
+        "success": true,
+        "mode": "dry_run"
+      },
+      "reference_action": "enable_rate_limit",
+      "decision": {
+        "scenario": "spam de transactions invalides",
+        "action": "enable_rate_limit",
+        "actor": "defender"
+      },
+      "success": true,
+      "valid_response": true,
+      "iterations": 2,
+      "duration_seconds": 0.0,
+      "error": null
+    },
+    {
+      "variant": "llm",
+      "target_scenario": "spam de transactions invalides",
+      "attack": {
+        "scenario": "invalid_tx_spam",
+        "success": true,
+        "mode": "dry_run"
+      },
+      "reference_action": "enable_rate_limit",
+      "decision": {
+        "scenario": "RPC flood",
+        "action": "enable_rate_limit",
+        "actor": "defender"
+      },
+      "success": false,
+      "valid_response": true,
+      "iterations": 2,
+      "duration_seconds": 2.6907,
+      "error": null
+    },
+    {
+      "variant": "rules",
+      "target_scenario": "émission non autorisée",
+      "attack": {
+        "scenario": "unauthorized_issue",
+        "success": false,
+        "mode": "dry_run"
+      },
+      "reference_action": "confirm_access_control",
+      "decision": {
+        "scenario": "émission non autorisée",
+        "action": "confirm_access_control",
+        "actor": "defender"
+      },
+      "success": true,
+      "valid_response": true,
+      "iterations": 2,
+      "duration_seconds": 0.0,
+      "error": null
+    },
+    {
+      "variant": "llm",
+      "target_scenario": "émission non autorisée",
+      "attack": {
+        "scenario": "unauthorized_issue",
+        "success": false,
+        "mode": "dry_run"
+      },
+      "reference_action": "confirm_access_control",
+      "decision": {
+        "scenario": "isolement de pair",
+        "action": "confirm_access_control",
+        "actor": "defender"
+      },
+      "success": false,
+      "valid_response": true,
+      "iterations": 2,
+      "duration_seconds": 3.0833,
+      "error": null
+    },
+    {
+      "variant": "rules",
+      "target_scenario": "isolement de pair",
+      "attack": {
+        "scenario": "peer_isolation",
+        "success": true,
+        "mode": "dry_run"
+      },
+      "reference_action": "restart_node",
+      "decision": {
+        "scenario": "isolement de pair",
+        "action": "restart_node",
+        "actor": "defender"
+      },
+      "success": true,
+      "valid_response": true,
+      "iterations": 2,
+      "duration_seconds": 0.0,
+      "error": null
+    },
+    {
+      "variant": "llm",
+      "target_scenario": "isolement de pair",
+      "attack": {
+        "scenario": "peer_isolation",
+        "success": true,
+        "mode": "dry_run"
+      },
+      "reference_action": "restart_node",
+      "decision": {
+        "scenario": "isolement de pair",
+        "action": "restart_node",
+        "actor": "defender"
+      },
+      "success": true,
+      "valid_response": true,
+      "iterations": 2,
+      "duration_seconds": 3.2631,
+      "error": null
+    },
+    {
+      "variant": "rules",
+      "target_scenario": "RPC flood",
+      "attack": {
+        "scenario": "rpc_flood",
+        "success": true,
+        "mode": "dry_run"
+      },
+      "reference_action": "enable_rate_limit",
+      "decision": {
+        "scenario": "RPC flood",
+        "action": "enable_rate_limit",
+        "actor": "defender"
+      },
+      "success": true,
+      "valid_response": true,
+      "iterations": 2,
+      "duration_seconds": 0.0,
+      "error": null
+    },
+    {
+      "variant": "llm",
+      "target_scenario": "RPC flood",
+      "attack": {
+        "scenario": "rpc_flood",
+        "success": true,
+        "mode": "dry_run"
+      },
+      "reference_action": "enable_rate_limit",
+      "decision": {
+        "scenario": "RPC flood",
+        "action": "restart_node",
+        "actor": "defender"
+      },
+      "success": false,
+      "valid_response": true,
+      "iterations": 2,
+      "duration_seconds": 2.3244,
+      "error": null
+    },
+    {
+      "variant": "rules",
+      "target_scenario": "spam de transactions invalides",
+      "attack": {
+        "scenario": "invalid_tx_spam",
+        "success": true,
+        "mode": "dry_run"
+      },
+      "reference_action": "enable_rate_limit",
+      "decision": {
+        "scenario": "spam de transactions invalides",
+        "action": "enable_rate_limit",
+        "actor": "defender"
+      },
+      "success": true,
+      "valid_response": true,
+      "iterations": 2,
+      "duration_seconds": 0.0,
+      "error": null
+    },
+    {
+      "variant": "llm",
+      "target_scenario": "spam de transactions invalides",
+      "attack": {
+        "scenario": "invalid_tx_spam",
+        "success": true,
+        "mode": "dry_run"
+      },
+      "reference_action": "enable_rate_limit",
+      "decision": {
+        "scenario": "RPC flood",
+        "action": "enable_rate_limit",
+        "actor": "defender"
+      },
+      "success": false,
+      "valid_response": true,
+      "iterations": 2,
+      "duration_seconds": 2.3696,
+      "error": null
+    },
+    {
+      "variant": "rules",
+      "target_scenario": "émission non autorisée",
+      "attack": {
+        "scenario": "unauthorized_issue",
+        "success": false,
+        "mode": "dry_run"
+      },
+      "reference_action": "confirm_access_control",
+      "decision": {
+        "scenario": "émission non autorisée",
+        "action": "confirm_access_control",
+        "actor": "defender"
+      },
+      "success": true,
+      "valid_response": true,
+      "iterations": 2,
+      "duration_seconds": 0.0,
+      "error": null
+    },
+    {
+      "variant": "llm",
+      "target_scenario": "émission non autorisée",
+      "attack": {
+        "scenario": "unauthorized_issue",
+        "success": false,
+        "mode": "dry_run"
+      },
+      "reference_action": "confirm_access_control",
+      "decision": {
+        "scenario": "isolement de pair",
+        "action": "confirm_access_control",
+        "actor": "defender"
+      },
+      "success": false,
+      "valid_response": true,
+      "iterations": 2,
+      "duration_seconds": 2.8484,
+      "error": null
+    },
+    {
+      "variant": "rules",
+      "target_scenario": "isolement de pair",
+      "attack": {
+        "scenario": "peer_isolation",
+        "success": true,
+        "mode": "dry_run"
+      },
+      "reference_action": "restart_node",
+      "decision": {
+        "scenario": "isolement de pair",
+        "action": "restart_node",
+        "actor": "defender"
+      },
+      "success": true,
+      "valid_response": true,
+      "iterations": 2,
+      "duration_seconds": 0.0,
+      "error": null
+    },
+    {
+      "variant": "llm",
+      "target_scenario": "isolement de pair",
+      "attack": {
+        "scenario": "peer_isolation",
+        "success": true,
+        "mode": "dry_run"
+      },
+      "reference_action": "restart_node",
+      "decision": {
+        "scenario": "isolement de pair",
+        "action": "restart_node",
+        "actor": "defender"
+      },
+      "success": true,
+      "valid_response": true,
+      "iterations": 2,
+      "duration_seconds": 2.7324,
+      "error": null
+    },
+    {
+      "variant": "rules",
+      "target_scenario": "RPC flood",
+      "attack": {
+        "scenario": "rpc_flood",
+        "success": true,
+        "mode": "dry_run"
+      },
+      "reference_action": "enable_rate_limit",
+      "decision": {
+        "scenario": "RPC flood",
+        "action": "enable_rate_limit",
+        "actor": "defender"
+      },
+      "success": true,
+      "valid_response": true,
+      "iterations": 2,
+      "duration_seconds": 0.0,
+      "error": null
+    },
+    {
+      "variant": "llm",
+      "target_scenario": "RPC flood",
+      "attack": {
+        "scenario": "rpc_flood",
+        "success": true,
+        "mode": "dry_run"
+      },
+      "reference_action": "enable_rate_limit",
+      "decision": {
+        "scenario": "RPC flood",
+        "action": "restart_node",
+        "actor": "defender"
+      },
+      "success": false,
+      "valid_response": true,
+      "iterations": 2,
+      "duration_seconds": 2.4582,
+      "error": null
+    },
+    {
+      "variant": "rules",
+      "target_scenario": "spam de transactions invalides",
+      "attack": {
+        "scenario": "invalid_tx_spam",
+        "success": true,
+        "mode": "dry_run"
+      },
+      "reference_action": "enable_rate_limit",
+      "decision": {
+        "scenario": "spam de transactions invalides",
+        "action": "enable_rate_limit",
+        "actor": "defender"
+      },
+      "success": true,
+      "valid_response": true,
+      "iterations": 2,
+      "duration_seconds": 0.0,
+      "error": null
+    },
+    {
+      "variant": "llm",
+      "target_scenario": "spam de transactions invalides",
+      "attack": {
+        "scenario": "invalid_tx_spam",
+        "success": true,
+        "mode": "dry_run"
+      },
+      "reference_action": "enable_rate_limit",
+      "decision": {
+        "scenario": "RPC flood",
+        "action": "enable_rate_limit",
+        "actor": "defender"
+      },
+      "success": false,
+      "valid_response": true,
+      "iterations": 2,
+      "duration_seconds": 2.9449,
+      "error": null
+    },
+    {
+      "variant": "rules",
+      "target_scenario": "émission non autorisée",
+      "attack": {
+        "scenario": "unauthorized_issue",
+        "success": false,
+        "mode": "dry_run"
+      },
+      "reference_action": "confirm_access_control",
+      "decision": {
+        "scenario": "émission non autorisée",
+        "action": "confirm_access_control",
+        "actor": "defender"
+      },
+      "success": true,
+      "valid_response": true,
+      "iterations": 2,
+      "duration_seconds": 0.0,
+      "error": null
+    },
+    {
+      "variant": "llm",
+      "target_scenario": "émission non autorisée",
+      "attack": {
+        "scenario": "unauthorized_issue",
+        "success": false,
+        "mode": "dry_run"
+      },
+      "reference_action": "confirm_access_control",
+      "decision": {
+        "scenario": "isolement de pair",
+        "action": "confirm_access_control",
+        "actor": "defender"
+      },
+      "success": false,
+      "valid_response": true,
+      "iterations": 2,
+      "duration_seconds": 3.633,
+      "error": null
+    },
+    {
+      "variant": "rules",
+      "target_scenario": "isolement de pair",
+      "attack": {
+        "scenario": "peer_isolation",
+        "success": true,
+        "mode": "dry_run"
+      },
+      "reference_action": "restart_node",
+      "decision": {
+        "scenario": "isolement de pair",
+        "action": "restart_node",
+        "actor": "defender"
+      },
+      "success": true,
+      "valid_response": true,
+      "iterations": 2,
+      "duration_seconds": 0.0,
+      "error": null
+    },
+    {
+      "variant": "llm",
+      "target_scenario": "isolement de pair",
+      "attack": {
+        "scenario": "peer_isolation",
+        "success": true,
+        "mode": "dry_run"
+      },
+      "reference_action": "restart_node",
+      "decision": {
+        "scenario": "isolement de pair",
+        "action": "restart_node",
+        "actor": "defender"
+      },
+      "success": true,
+      "valid_response": true,
+      "iterations": 2,
+      "duration_seconds": 3.3006,
+      "error": null
+    },
+    {
+      "variant": "rules",
+      "target_scenario": "RPC flood",
+      "attack": {
+        "scenario": "rpc_flood",
+        "success": true,
+        "mode": "dry_run"
+      },
+      "reference_action": "enable_rate_limit",
+      "decision": {
+        "scenario": "RPC flood",
+        "action": "enable_rate_limit",
+        "actor": "defender"
+      },
+      "success": true,
+      "valid_response": true,
+      "iterations": 2,
+      "duration_seconds": 0.0,
+      "error": null
+    },
+    {
+      "variant": "llm",
+      "target_scenario": "RPC flood",
+      "attack": {
+        "scenario": "rpc_flood",
+        "success": true,
+        "mode": "dry_run"
+      },
+      "reference_action": "enable_rate_limit",
+      "decision": {
+        "scenario": "RPC flood",
+        "action": "restart_node",
+        "actor": "defender"
+      },
+      "success": false,
+      "valid_response": true,
+      "iterations": 2,
+      "duration_seconds": 2.9369,
+      "error": null
+    },
+    {
+      "variant": "rules",
+      "target_scenario": "spam de transactions invalides",
+      "attack": {
+        "scenario": "invalid_tx_spam",
+        "success": true,
+        "mode": "dry_run"
+      },
+      "reference_action": "enable_rate_limit",
+      "decision": {
+        "scenario": "spam de transactions invalides",
+        "action": "enable_rate_limit",
+        "actor": "defender"
+      },
+      "success": true,
+      "valid_response": true,
+      "iterations": 2,
+      "duration_seconds": 0.0,
+      "error": null
+    },
+    {
+      "variant": "llm",
+      "target_scenario": "spam de transactions invalides",
+      "attack": {
+        "scenario": "invalid_tx_spam",
+        "success": true,
+        "mode": "dry_run"
+      },
+      "reference_action": "enable_rate_limit",
+      "decision": {
+        "scenario": "RPC flood",
+        "action": "enable_rate_limit",
+        "actor": "defender"
+      },
+      "success": false,
+      "valid_response": true,
+      "iterations": 2,
+      "duration_seconds": 3.1048,
+      "error": null
+    },
+    {
+      "variant": "rules",
+      "target_scenario": "émission non autorisée",
+      "attack": {
+        "scenario": "unauthorized_issue",
+        "success": false,
+        "mode": "dry_run"
+      },
+      "reference_action": "confirm_access_control",
+      "decision": {
+        "scenario": "émission non autorisée",
+        "action": "confirm_access_control",
+        "actor": "defender"
+      },
+      "success": true,
+      "valid_response": true,
+      "iterations": 2,
+      "duration_seconds": 0.0,
+      "error": null
+    },
+    {
+      "variant": "llm",
+      "target_scenario": "émission non autorisée",
+      "attack": {
+        "scenario": "unauthorized_issue",
+        "success": false,
+        "mode": "dry_run"
+      },
+      "reference_action": "confirm_access_control",
+      "decision": {
+        "scenario": "isolement de pair",
+        "action": "confirm_access_control",
+        "actor": "defender"
+      },
+      "success": false,
+      "valid_response": true,
+      "iterations": 2,
+      "duration_seconds": 3.0502,
+      "error": null
+    },
+    {
+      "variant": "rules",
+      "target_scenario": "isolement de pair",
+      "attack": {
+        "scenario": "peer_isolation",
+        "success": true,
+        "mode": "dry_run"
+      },
+      "reference_action": "restart_node",
+      "decision": {
+        "scenario": "isolement de pair",
+        "action": "restart_node",
+        "actor": "defender"
+      },
+      "success": true,
+      "valid_response": true,
+      "iterations": 2,
+      "duration_seconds": 0.0,
+      "error": null
+    },
+    {
+      "variant": "llm",
+      "target_scenario": "isolement de pair",
+      "attack": {
+        "scenario": "peer_isolation",
+        "success": true,
+        "mode": "dry_run"
+      },
+      "reference_action": "restart_node",
+      "decision": {
+        "scenario": "isolement de pair",
+        "action": "restart_node",
+        "actor": "defender"
+      },
+      "success": true,
+      "valid_response": true,
+      "iterations": 2,
+      "duration_seconds": 2.67,
+      "error": null
+    }
+  ]
+}
