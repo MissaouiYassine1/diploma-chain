@@ -27,7 +27,7 @@ Le système se compose de cinq couches principales :
 - **Contrôle d'accès** : Uniquement l'émetteur peut émettre et révoquer (OpenZeppelin AccessControl)
 - **API REST FastAPI** : Endpoints `/hash`, `/verify`, `/diplomas/{id}`
 - **Interface Next.js** : Pages d'émission, vérification et révocation avec MetaMask
-- **Tests unitaires** : 9 tests frontend, 35 tests backend (hors intégration), 66 tests agents (agents Quorum, LLM simulé sans réseau, banc d'essai et notebook)
+- **Tests unitaires** : 9 tests frontend, 44 tests backend (hors intégration) et 1 test d'intégration, 87 tests agents (agents Quorum, LLM simulé sans réseau, banc d'essai et notebook)
 - **Agents de sécurité Quorum** : Attaquant, défenseur et contrôleur pour tester la résilience du réseau local (surveillance, alertes, actions simulées par défaut)
 - **Agents LLM** : Attaquant (choix de scénario), défenseur (choix d'action) et contrôleur sélectionnable (`rules` ou `llm`), sans repli silencieux vers les règles
 - **Banc d'essai** : Mode `dry_run` par défaut et mode `--execute` limité à une cible locale (`127.0.0.1` / `localhost`)
@@ -44,10 +44,10 @@ Le système se compose de cinq couches principales :
 - Détection à 100 % des falsifications (10/10)
 - Aucun faux positif "authentique" sur 10 essais
 - Temps de vérification moyen : ~0,48 s (réseau local)
-- Gas consommé pour issueDiploma : ~154 000 gas
+- Gas consommé pour issueDiploma : ~154 000 gas (Hardhat, mesure antérieure) ; mesure sur Quorum (scénario e2e) : 74 593 gas en moyenne sur 5 émissions, 30 700 gas pour une révocation
 
 ### Source des chiffres
-- Exécution locale ; voir `docs/results.md`. Les chiffres de la comparaison LLM sont dans `docs/llm-comparison.md` et `agents/data/benchmark/comparison_2026-12-24T14-21-46.json`.
+- Exécution locale ; voir `docs/results.md`. Les chiffres de la comparaison LLM sont dans `docs/llm-comparison.md` et `agents/data/benchmark/comparison_2026-12-26T12-11-01.json`.
 
 ## Comparaison avec les travaux existants
 
@@ -78,9 +78,9 @@ Description des agents implémentés et comparaison des résultats LLM vs règle
 
 ### Sous-section : Défenseur LLM
 
-- Sélection d'une action de défense parmi `restart_node`, `enable_rate_limit`
+- - Sélection d'une action de défense parmi `restart_node`, `enable_rate_limit`, `confirm_access_control`
 - Réponses valides mesurées : 100,00 % sur les 20 runs
-- Accord avec l'action attendue des règles : 25,00 % ; le modèle choisit `restart_node` pour les quatre scénarios alors que les règles attendent `enable_rate_limit` pour RPC flood et le spam
+- Accord avec l'action attendue des règles : 3 cas sur 4 (75 %) ; le modèle choisit `restart_node` pour le RPC flood alors que les règles attendent `enable_rate_limit`, les autres actions correspondent
 
 ### Sous-section : Contrôleur
 
@@ -89,7 +89,7 @@ Description des agents implémentés et comparaison des résultats LLM vs règle
 - Aucun repli silencieux : une réponse LLM invalide lève une `ValueError` dans la variante `llm`
 
 ### Source des chiffres
-- `docs/llm-comparison.md` : résultats de comparaison ; `agents/data/benchmark/comparison_2026-12-24T14-21-46.json` : sortie brute du banc d'essai ; tests dans `agents/tests/test_llm_agents.py` et `agents/tests/test_compare_llm.py`
+- `docs/llm-comparison.md` : résultats de comparaison ; `agents/data/benchmark/comparison_2026-12-26T12-11-01.json` : sortie brute du banc d'essai ; tests dans `agents/tests/test_llm_agents.py` et `agents/tests/test_compare_llm.py`
 
 ## Description du travail
 
@@ -125,7 +125,7 @@ DiplomaChain sépare les responsabilités en couches indépendantes :
 
 ## Résultats et comparaison
 
-Présenter les résultats : mesures DiplomaChain (`docs/results.md`), agents à règles (`docs/security.md`), agents LLM et comparaison (`docs/llm-comparison.md`). Ajouter un tableau de comparaison avec les travaux de `docs/related-work.md`, en précisant ce qui est comparable et ce qui ne l'est pas (environnement, jeu de données, métriques). Les chiffres ci-dessous sont ceux du run réel du 2026-12-24, sans modification manuelle.
+Présenter les résultats : mesures DiplomaChain (`docs/results.md`), agents à règles (`docs/security.md`), agents LLM et comparaison (`docs/llm-comparison.md`). Ajouter un tableau de comparaison avec les travaux de `docs/related-work.md`, en précisant ce qui est comparable et ce qui ne l'est pas (environnement, jeu de données, métriques). Les chiffres ci-dessous sont ceux du run réel du 2026-12-26, sans modification manuelle.
 
 ### Bilan des mesures DiplomaChain (locale, réseau Hardhat)
 
@@ -137,30 +137,30 @@ Présenter les résultats : mesures DiplomaChain (`docs/results.md`), agents à 
 | Temps vérification moyen | ~0,48 s (réseau local) | `docs/results.md` |
 | Gas issueDiploma | ~154 000 gas | `docs/results.md` |
 
-### Bilan de la comparaison LLM vs règles (cet ouvrage, run du 2026-12-24)
+### Bilan de la comparaison LLM vs règles (cet ouvrage, run du 2026-12-26)
 
 **Modèle** : `llama3.1:8b` (Ollama local, `temperature=0`)
 **Runs** : 5 par variante et par scénario (4 scénarios)
-**Machine** : DESKTOP-JL3JTKR (Windows 11, Python 3.14.2)
-**Source brute** : `agents/data/benchmark/comparison_2026-12-24T14-21-46.json`
+**Machine** : DESKTOP-JL3JTKR (Windows-11-10.0.26300-SP0), Python 3.14.2
+**Source brute** : `agents/data/benchmark/comparison_2026-12-26T12-11-01.json`
 
 | Variante | Taux de succès | Taux réponses valides | Itérations moyennes | Durée moyenne (s) | Reproductibilité |
 |---|---|---|---|---|---|
 | Règles | 100.00% | 100.00% | 2.00 | 0.0000 | 100.00% |
-| LLM (`llama3.1:8b`) | 25.00% | 100.00% | 2.00 | 1.4541 | 100.00% |
+| LLM (`llama3.1:8b`) | 25.00% | 100.00% | 2.00 | 9.1685 | 100.00% |
 
 ### Résultats par scénario (LLM vs règles)
 
 | Scénario | Succès règles | Succès LLM | Réponses valides LLM | Durée moyenne LLM (s) | Reproductibilité LLM |
 |---|---|---|---|---|---|
-| RPC flood | 100.00% | 0.00% | 100.00% | 1.2779 | 100.00% |
-| spam de transactions invalides | 100.00% | 0.00% | 100.00% | 1.2797 | 100.00% |
-| émission non autorisée | 100.00% | 0.00% | 100.00% | 1.6618 | 100.00% |
-| isolement de pair | 100.00% | 100.00% | 100.00% | 1.5969 | 100.00% |
+| RPC flood | 100.00% | 0.00% | 100.00% | 26.3025 | 100.00% |
+| spam de transactions invalides | 100.00% | 0.00% | 100.00% | 2.6606 | 100.00% |
+| émission non autorisée | 100.00% | 0.00% | 100.00% | 3.0811 | 100.00% |
+| isolement de pair | 100.00% | 100.00% | 100.00% | 4.6296 | 100.00% |
 
 ### Interprétation
 
-Sur cet échantillon, la variante LLM produit 100 % de réponses valides et reproductibles par scénario, mais son taux de succès n'est que de 25,00 % : elle ne retrouve la décision de référence des règles que pour l'isolement de pair. Le modèle choisit `restart_node` pour les quatre scénarios et confond spam avec RPC flood, ainsi que émission non autorisée avec isolement de pair. La variante LLM est également environ 1,45 s par run plus lente que les règles (temps mesuré sous la milliseconde).
+Sur cet échantillon, la variante LLM produit 100 % de réponses valides et reproductibles par scénario, mais son taux de succès n'est que de 25 % : elle ne retrouve la décision de référence des règles que pour l'isolement de pair. Elle choisit le bon scénario pour le RPC flood et l'isolement, mais confond le spam avec le RPC flood et l'émission non autorisée avec l'isolement de pair. Pour l'action, elle retrouve 3 décisions sur 4, en choisissant `restart_node` là où les règles attendent `enable_rate_limit` pour le RPC flood. La variante LLM est aussi beaucoup plus lente que les règles : environ 9,2 s par run en moyenne, contre quelques millisecondes pour les règles.
 
 Ces résultats sont à interpréter avec prudence :
 
@@ -170,7 +170,7 @@ Ces résultats sont à interpréter avec prudence :
 - **Scénarios simplifiés** : le banc d'essai compare uniquement deux décisions (scénario choisi, action de défense) sans exécuter les attaques ni les défenses réelles ; la décision de référence des règles est arbitraire et propre au banc d'essai.
 
 ### Source des chiffres
-- `docs/llm-comparison.md` : résultats expérimentaux ; `docs/results.md` : mesures de base ; `agents/data/benchmark/comparison_2026-12-24T14-21-46.json` : sortie brute ; `notebooks/data/llm_comparison.json` : instantané lu par le notebook
+- `docs/llm-comparison.md` : résultats expérimentaux ; `docs/results.md` : mesures de base ; `agents/data/benchmark/comparison_2026-12-26T12-11-01.json` : sortie brute ; `notebooks/data/llm_comparison.json` : instantané lu par le notebook
 
 ## Limites et conclusion
 
@@ -188,9 +188,9 @@ Ces résultats sont à interpréter avec prudence :
 
 ### Conclusion
 
-DiplomaChain répond aux objectifs fixés : les quatre statuts de vérification fonctionnent, les 10 falsifications générées sont détectées sans faux positif, et le coût de vérification reste faible sur réseau local (~0,48 s, ~154 000 gas pour l'émission). Le notebook d'analyse de sécurité est exécutable hors ligne à partir de données versionnées (le notebook historique des runs Quorum est conservé dans `notebooks/quorum_security_analysis.ipynb`), et le banc d'essai fournit des résultats reproductibles.
+DiplomaChain répond aux objectifs fixés : les quatre statuts de vérification fonctionnent, les 10 falsifications générées sont détectées sans faux positif, et le coût de vérification reste faible sur réseau local (~0,48 s, ~154 000 gas pour l'émission sur Hardhat, 74 593 gas mesurés sur Quorum). Le notebook d'analyse de sécurité est exécutable hors ligne à partir de données versionnées (le notebook historique des runs Quorum a été retiré de la livraison), et le banc d'essai fournit des résultats reproductibles.
 
-La comparaison LLM vs règles montre que, pour ces tâches simples et déterministes, les agents à règles restent plus fiables (100 % de succès) et beaucoup plus rapides que le modèle local (25 % de succès, ~1,45 s par run). Les agents LLM produisent néanmoins des réponses valides et reproductibles ; ils pourraient être utiles pour des contextes plus riches, à condition d'élargir l'évaluation.
+La comparaison LLM vs règles montre que, pour ces tâches simples et déterministes, les agents à règles restent plus fiables (100 % de succès) et beaucoup plus rapides que le modèle local (25 % de succès, ~9,2 s par run). Les agents LLM produisent néanmoins des réponses valides et reproductibles ; ils pourraient être utiles pour des contextes plus riches, à condition d'élargir l'évaluation.
 
 ### Pistes d'amélioration
 
@@ -200,4 +200,4 @@ La comparaison LLM vs règles montre que, pour ces tâches simples et détermini
 - Ajouter des tests d'intégration de bout en bout entre frontend, backend et contrat.
 
 ### Source des chiffres
-- Analyse propre au projet ; limites identifiées lors des tests et de la comparaison ; chiffres issus de `docs/results.md`, `docs/llm-comparison.md` et `agents/data/benchmark/comparison_2026-12-24T14-21-46.json`
+- Analyse propre au projet ; limites identifiées lors des tests et de la comparaison ; chiffres issus de `docs/results.md`, `docs/llm-comparison.md` et `agents/data/benchmark/comparison_2026-12-26T12-11-01.json`
